@@ -10,7 +10,7 @@ import BottomBar from '../components/BottomBar.vue'
 import PhaseSummaryPanel from '../components/PhaseSummaryPanel.vue'
 import BeanLinkBadge from '../components/BeanLinkBadge.vue'
 import { getShot, updateShot, callPluginEndpoint } from '../api/rest.js'
-import { normalizeShot } from '../composables/useShotNormalize'
+import { normalizeShot, toEnjoyment } from '../composables/useShotNormalize'
 import { useBeanLink } from '../composables/useBeanLink'
 import { useShotCache } from '../composables/useShotCache'
 import { useShotHistorySuggestions } from '../composables/useShotHistorySuggestions'
@@ -243,8 +243,8 @@ async function save() {
   try {
     await updateShot(shotId.value, {
       annotations: {
-        enjoyment: rating.value || undefined,
-        espressoNotes: notes.value || undefined,
+        enjoyment: toEnjoyment(rating.value),
+        espressoNotes: notes.value || null,
         actualDoseWeight: doseIn.value || undefined,
         actualYield: doseOut.value || undefined,
         drinkTds: tds.value || undefined,
@@ -257,7 +257,7 @@ async function save() {
         },
       },
       // Keep legacy fields for backward compatibility with older gateways
-      shotNotes: notes.value || undefined,
+      shotNotes: notes.value || null,
       metadata: {
         rating: rating.value,
         barista: barista.value || undefined,

@@ -59,11 +59,11 @@ function stripNullContextKeys(wf) {
 // Gateway parity: the real /workflow PUT deep-merges the request into the
 // current workflow (deepMergeJson), so an omitted field retains its previous
 // value while an explicit null sets it null. Mirror that recursively in place.
-function deepMergeWorkflow(target, patch) {
+function deepMergeJson(target, patch) {
   for (const [k, v] of Object.entries(patch ?? {})) {
     if (v && typeof v === 'object' && !Array.isArray(v) &&
         target[k] && typeof target[k] === 'object' && !Array.isArray(target[k])) {
-      deepMergeWorkflow(target[k], v)
+      deepMergeJson(target[k], v)
     } else {
       target[k] = v
     }
@@ -469,7 +469,7 @@ function routeApi(path, method, body, res, url, headers = {}) {
     // Deep merge (the real gateway merges the request into the current
     // workflow, so an omitted context field must retain its previous value
     // instead of being discarded by a shallow replace).
-    if (body) deepMergeWorkflow(mockWorkflow, body)
+    if (body) deepMergeJson(mockWorkflow, body)
     stripNullContextKeys(mockWorkflow)
     return json(mockWorkflow)
   }
@@ -609,7 +609,12 @@ function routeApi(path, method, body, res, url, headers = {}) {
     const shotId = decodeURIComponent(path.split('/').pop())
     const shot = mockShotsData[shotId]
     if (!shot) return json({ error: 'Not found' }, 404)
-    if (body) Object.assign(shot, body)
+    const score = body?.annotations?.enjoyment
+    if (score != null && (typeof score !== 'number' || score < 0 || score > 10)) {
+      return json({ error: 'Enjoyment must be between 0 and 10' }, 400)
+    }
+    // Decaid shots_handler deep-merges partial workflow and annotation edits.
+    if (body) deepMergeJson(shot, body)
     return json(shot)
   }
   if (path === '/api/v1/shots' && method === 'GET') {

@@ -13,7 +13,7 @@
  *
  * On any shot mutation:
  *   - `patch(id)` — single GET → re-normalize → splice into `slim`. If the id
- *     is new, prepend to both arrays.
+ *     is outside the ranked sample, leave its chronological boundary intact.
  *   - `remove(id)` — splice from both, no fetch.
  *   - `refresh()` — escape hatch; nukes both. Used after structural changes.
  */
@@ -42,10 +42,7 @@ let generation = 0
 
 async function ensureIds() {
   if (ids.value !== null) return ids.value
-  if (slim.value) {
-    ids.value = slim.value.map((s) => s.id ?? s.shotId).filter((v) => v != null)
-    return ids.value
-  }
+  // The ranking sample is capped and cannot stand in for all swipe IDs.
   if (idsInflight) return idsInflight
   const myGeneration = generation
   const myPromise = (async () => {
@@ -93,10 +90,6 @@ async function ensureSlim() {
         return ensureSlim()
       }
       slim.value = allShots
-      // Free side-effect: derive ids if not loaded.
-      if (ids.value === null) {
-        ids.value = allShots.map((s) => s.id ?? s.shotId).filter((v) => v != null)
-      }
       return allShots
     } finally {
       if (slimInflight === myPromise) slimInflight = null
@@ -136,13 +129,11 @@ async function ensureLatest() {
 }
 
 /**
- * Force a re-fetch of the latest shot — used after an espresso ends so the
- * widget picks up the freshly-saved record. Cheaper than `refresh()` because
- * it leaves the slim and ids caches intact.
+ * Fetch the new shot immediately for Home. Drop the previous ranking sample
+ * and IDs too, but do not fetch them until someone opens a history view.
  */
 async function refreshLatest() {
-  latest.value = null
-  latestInflight = null
+  refresh()
   return ensureLatest()
 }
 
@@ -158,8 +149,13 @@ function refresh() {
 
 async function patch(id) {
   if (!id) return
-  const raw = await getShot(id)
-  if (!raw) return
+  // The write already succeeded. A failed read-back invalidates local data,
+  // not the save itself; don't ask the user to submit a duplicate edit.
+  const raw = await getShot(id).catch(() => null)
+  if (!raw) {
+    refresh()
+    return
+  }
   const updated = markRaw(normalizeShotSlim(raw))
   if (slim.value) {
     const list = slim.value
@@ -168,14 +164,7 @@ async function patch(id) {
       const next = list.slice()
       next[idx] = updated
       slim.value = next
-    } else {
-      const next = [updated, ...list]
-      if (next.length > MAX_SLIM) next.length = MAX_SLIM
-      slim.value = next
     }
-  }
-  if (ids.value !== null && !ids.value.includes(id)) {
-    ids.value = [id, ...ids.value]
   }
   // Keep `latest` in sync — when a shot mutation lands on the current
   // most-recent id, the widget should see the update without its own fetch.
@@ -187,7 +176,9 @@ async function patch(id) {
 function remove(id) {
   if (!id) return
   if (slim.value) {
-    slim.value = slim.value.filter((s) => (s.id ?? s.shotId) !== id)
+    // A deletion from a full sample must pull in the next oldest record.
+    slim.value = slim.value.length === MAX_SLIM ? null
+      : slim.value.filter((s) => (s.id ?? s.shotId) !== id)
   }
   if (ids.value !== null) {
     ids.value = ids.value.filter((v) => v !== id)

@@ -2,6 +2,7 @@
 import { ref, computed, watch } from 'vue'
 
 const props = defineProps({
+  commitOnRelease: Boolean,
   modelValue: { type: Number, default: 0 },
   /** Show preset buttons below the slider */
   showPresets: { type: Boolean, default: true },
@@ -25,7 +26,7 @@ function clamp(val) {
 function onInput(e) {
   const v = clamp(parseFloat(e.target.value))
   internalValue.value = v
-  emit('update:modelValue', v)
+  if (!props.commitOnRelease) emit('update:modelValue', v)
 }
 
 function setPreset(val) {
@@ -79,6 +80,7 @@ const displayText = computed(() =>
           :step="1"
           :value="internalValue"
           @input="onInput"
+          @change="commitOnRelease && setPreset(internalValue)"
         />
       </div>
     </div>

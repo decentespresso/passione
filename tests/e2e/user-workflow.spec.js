@@ -23,11 +23,10 @@ async function loadApp(page) {
 }
 
 /**
- * Navigate via Vue Router (avoids hash-history quirks and 300ms debounce).
+ * Navigate via Vue Router.
  */
 async function navigateTo(page, path) {
   await page.evaluate((p) => {
-    window.__vueRouter._skipDebounce = true
     return window.__vueRouter.push(p)
   }, path)
   await page.waitForTimeout(500)
@@ -219,34 +218,18 @@ test.describe('Complete user session', () => {
     }
 
     // Enable steam for the latte combo
-    const steamToggle = page.locator('[data-testid="recipe-op-steam"] [role="switch"]')
-    if (await steamToggle.isVisible().catch(() => false)) {
-      await steamToggle.click()
-      await page.waitForTimeout(300)
-    }
+    const steamToggle = page.getByTestId('recipe-op-steam').locator('..').getByRole('switch')
+    if (await steamToggle.getAttribute('aria-checked') !== 'true') await steamToggle.click()
+    await expect(steamToggle).toHaveAttribute('aria-checked', 'true')
+    await page.getByTestId('wfe-save-as-new').click()
+    await page.getByPlaceholder('Recipe name').fill('Session Latte')
+    await page.getByRole('button', { name: 'Create Recipe' }).click()
+    await expect(page.locator('.preset-edit-popup')).toBeHidden()
 
-    // Save as a new workflow combo
-    const saveAsNewBtn = page.locator('[data-testid="wfe-save-as-new"]')
-    if (await saveAsNewBtn.isVisible().catch(() => false)) {
-      await saveAsNewBtn.click()
-      await page.getByRole('button', { name: 'Create Recipe' }).click()
-      await expect(page.locator('.preset-edit-popup')).toBeHidden()
-    }
-
-    // ------------------------------------------------------------------
-    // Step 7: Go to idle and select the workflow combo
-    // ------------------------------------------------------------------
+    // Step 7: Select this recipe, not an unrelated stored preset.
     await navigateTo(page, '/')
-    await page.waitForTimeout(1500)
-
-    await expect(page.locator('.idle-page')).toBeVisible()
-
-    // If workflow combos are visible (PresetPillRow), click the first one
-    const presetPill = page.locator('.preset-pill-row__pill').first()
-    if (await presetPill.isVisible().catch(() => false)) {
-      await presetPill.click()
-      await page.waitForTimeout(500)
-    }
+    await page.locator('.preset-pill-row__pill', { hasText: 'Session Latte' }).click()
+    await expect(page.locator('.action-button', { hasText: 'Steam' })).toBeEnabled()
 
     // ------------------------------------------------------------------
     // Step 8: Start espresso (two-step confirm: tap, then tap again)
@@ -384,10 +367,9 @@ test.describe('Complete user session', () => {
     await expect(saveBtn).toBeVisible()
     // The button should say "Save" (not "Saved") since we made changes
     await expect(saveBtn).toHaveText('Save')
+    const review = page.waitForRequest(req => req.method() === 'PUT' && req.url().includes('/api/v1/shots/'))
     await saveBtn.click()
-
-    // Wait for save to complete
-    await page.waitForTimeout(1500)
+    expect((await review).postDataJSON().annotations.enjoyment).toBe(7.5)
 
     // After saving, the button should show "Saved" (dirty is cleared)
     await expect(saveBtn).toHaveText('Saved', { timeout: 5000 })

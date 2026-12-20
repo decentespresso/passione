@@ -8,7 +8,7 @@ import BottomBar from '../components/BottomBar.vue'
 import SwipeableArea from '../components/SwipeableArea.vue'
 import PhaseSummaryPanel from '../components/PhaseSummaryPanel.vue'
 import { getShot, updateShot, deleteShot, callPluginEndpoint } from '../api/rest.js'
-import { normalizeShot } from '../composables/useShotNormalize'
+import { normalizeShot, toEnjoyment } from '../composables/useShotNormalize'
 import { useShotCache } from '../composables/useShotCache'
 
 const route = useRoute()
@@ -163,17 +163,19 @@ const grinderDisplayModel = computed(() => {
 
 // Rating updates
 async function onRatingChange(val) {
+  const id = shotId.value
+  if (!id) return
+  const previous = rating.value
   rating.value = val
-  if (shotId.value) {
-    try {
-      await updateShot(shotId.value, {
-        annotations: { enjoyment: val },
-        metadata: { rating: val },
-      })
-      await shotCache.patch(shotId.value)
-    } catch {
-      // ignore
-    }
+  try {
+    await updateShot(id, {
+      annotations: { enjoyment: toEnjoyment(val) },
+      metadata: { rating: val },
+    })
+    await shotCache.patch(id)
+  } catch {
+    if (shotId.value === id && rating.value === val) rating.value = previous
+    toast?.error('Could not save rating')
   }
 }
 
@@ -308,6 +310,7 @@ async function uploadToVisualizer() {
         <div class="shot-detail__card shot-detail__card--full">
           <span class="shot-detail__card-label">Rating</span>
           <RatingInput
+            commit-on-release
             :model-value="rating"
             @update:model-value="onRatingChange"
           />

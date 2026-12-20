@@ -1,3 +1,14 @@
+// Decaid annotations use a 0–10 scale. The UI, legacy metadata and older
+// annotations above 10 use percentages. Never rescale a flat display rating.
+function ratingPercent(enjoyment) {
+  if (enjoyment == null) return null
+  return enjoyment > 10 ? enjoyment : Math.round(enjoyment * 10)
+}
+
+export function toEnjoyment(percent) {
+  return percent > 0 ? Math.min(100, percent) / 10 : null
+}
+
 /**
  * Summary-only fields produced by normalizeShotSlim. Kept in sync with the
  * set of fields consumed by history rows and AutoFavorites grouping.
@@ -85,7 +96,7 @@ export function normalizeShotSlim(shot) {
     grinderId: ctx.grinderId ?? null,
     beanBatchId: ctx.beanBatchId ?? null,
     profileName: shot.profileName ?? w.profile?.title ?? w.name ?? null,
-    rating: shot.rating ?? ann.enjoyment ?? meta.rating ?? null,
+    rating: shot.rating ?? ratingPercent(ann.enjoyment) ?? meta.rating ?? null,
     notes: shot.notes ?? ann.espressoNotes ?? shot.shotNotes ?? null,
     tds: shot.tds ?? ann.drinkTds ?? meta.tds ?? null,
     ey: shot.ey ?? ann.drinkEy ?? null,
@@ -153,7 +164,7 @@ export function normalizeShot(shot) {
   result.beanBatchId = ctx.beanBatchId ?? null
 
   // Rating & notes — annotations first, then legacy metadata/shotNotes
-  if (result.rating == null) result.rating = ann.enjoyment ?? meta.rating ?? null
+  if (result.rating == null) result.rating = ratingPercent(ann.enjoyment) ?? meta.rating ?? null
   if (result.notes == null) result.notes = ann.espressoNotes ?? shot.shotNotes ?? null
 
   // TDS / EY from annotations
