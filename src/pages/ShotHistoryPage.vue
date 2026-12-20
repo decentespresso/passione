@@ -1,11 +1,18 @@
 <script setup>
-import { ref, shallowRef, markRaw, computed, inject, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, shallowRef, markRaw, computed, inject, watch, onUnmounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import BottomBar from '../components/BottomBar.vue'
 import { getShotsPaginated, getShot } from '../api/rest.js'
 import { normalizeShotSlim } from '../composables/useShotNormalize'
 import { buildShotWorkflowUpdate } from '../composables/useComboApply'
+import { groupIdentity, groupOptions } from '../composables/brewGroups'
+import { useShotCache } from '../composables/useShotCache'
 
+const route = useRoute()
+const groupMode = computed(() => groupOptions.find(opt => opt.value === route.query.by)?.value)
+const grouped = computed(() => groupMode.value && typeof route.query.group === 'string')
+const groupLabel = ref('')
+const shotCache = useShotCache()
 const router = useRouter()
 const toast = inject('toast', null)
 const updateWorkflow = inject('updateWorkflow')
@@ -122,6 +129,16 @@ async function loadMore(gen = loadGeneration) {
   loading.value = true
   let stale = false
   try {
+    if (grouped.value) {
+      const sample = await shotCache.ensureSlim()
+      if (gen !== loadGeneration) { stale = true; return }
+      const matches = sample.filter(s => groupIdentity(s, groupMode.value).key === route.query.group)
+      groupLabel.value = matches.length ? groupIdentity(matches[0], groupMode.value).label : 'Group unavailable'
+      loadedShots.value = matches
+      totalShots.value = loadedCount.value = matches.length
+      resolveBeansForShots(matches)
+      return
+    }
     const opts = searchQuery.value.trim() ? { search: searchQuery.value.trim() } : {}
     const result = await getShotsPaginated(PAGE_SIZE, loadedCount.value, opts)
     if (gen !== loadGeneration) { stale = true; return }
@@ -131,9 +148,9 @@ async function loadMore(gen = loadGeneration) {
     totalShots.value = result.total
     resolveBeansForShots(shots)
   } catch {
-    // ignore
+    if (gen === loadGeneration) toast?.error('Failed to load shots')
   } finally {
-    if (!stale) loading.value = false
+    if (!stale && gen === loadGeneration) loading.value = false
   }
 }
 
@@ -230,16 +247,25 @@ function formatDoseYield(shot) {
   return ''
 }
 
-onMounted(() => {
+watch(() => route.fullPath, () => {
+  if (route.path !== '/history') return
+  clearTimeout(searchTimer)
+  searchQuery.value = groupLabel.value = ''
+  selectedIds.value = new Set()
+  compareMode.value = false
   loadInitial()
-})
+}, { immediate: true })
+onUnmounted(() => clearTimeout(searchTimer))
 </script>
 
 <template>
   <div class="shot-history">
     <!-- Search bar + compare -->
     <div class="shot-history__filter">
-      <input
+      <button v-if="grouped" class="shot-history__search shot-history__group" @click="router.replace('/history')">
+        {{ groupLabel }} · Clear filter ×
+      </button>
+      <input v-else
         class="shot-history__search"
         type="text"
         placeholder="Search shots..."
@@ -280,7 +306,7 @@ onMounted(() => {
         v-else-if="displayedShots.length === 0"
         class="shot-history__empty"
       >
-        {{ searchQuery ? 'No matching shots found.' : 'No shots recorded yet.' }}
+        {{ searchQuery || grouped ? 'No matching shots found.' : 'No shots recorded yet.' }}
       </div>
 
       <div
@@ -328,7 +354,7 @@ onMounted(() => {
             v-if="!compareMode"
             class="shot-history__action-btn shot-history__action-btn--load"
             @click.stop="loadShotWorkflow(shot)"
-            aria-label="Load profile"
+            aria-label="Load shot settings"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />
@@ -360,7 +386,7 @@ onMounted(() => {
 
     <BottomBar title="Shot History" :show-back-button="false">
       <button class="shot-history__bottom-btn" @click="router.push('/auto-favorites')">
-        Favorites
+        Best Brews
       </button>
     </BottomBar>
   </div>
@@ -393,6 +419,13 @@ onMounted(() => {
   color: var(--color-text);
   font-size: var(--font-md);
   outline: none;
+}
+
+.shot-history__group {
+  height: auto;
+  min-height: var(--touch-target-min);
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
 .shot-history__search::placeholder {

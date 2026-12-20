@@ -1,6 +1,6 @@
 /**
- * E2E test: Auto-Favorites page aggregates shot history correctly
- * and allows loading a group's profile into the workflow.
+ * E2E test: Best Brews page aggregates shot history correctly
+ * and allows loading a best shot into the workflow.
  */
 
 import { test, expect } from '@playwright/test'
@@ -10,7 +10,7 @@ async function loadApp(page) {
   await page.waitForSelector('.status-bar', { timeout: 10000 })
 }
 
-test.describe('Auto-Favorites', () => {
+test.describe('Best Brews', () => {
   test('loads shots and displays grouped cards with metrics', async ({ page }) => {
     await loadApp(page)
     await page.waitForTimeout(500)
@@ -94,7 +94,7 @@ test.describe('Auto-Favorites', () => {
     expect(workflow.profile.title).toBeTruthy()
   })
 
-  test('Show Shots navigates to history with search', async ({ page }) => {
+  test('Show Shots navigates to grouped history', async ({ page }) => {
     await loadApp(page)
     await page.waitForTimeout(500)
 
@@ -111,4 +111,45 @@ test.describe('Auto-Favorites', () => {
     // Should navigate to history
     await expect(page).toHaveURL(/history/)
   })
+})
+
+test('Best Brews restores the best actual shot and filters all three dimensions through reload', async ({ page }) => {
+  const shots = ['newest', 'best', 'other-grinder', 'other-profile', 'other-bean'].map((id, i) => ({
+    id, timestamp: `2026-01-0${5 - i}T10:00:00Z`, annotations: { enjoyment: i === 1 ? 9.5 : 6 },
+    workflow: {
+      profile: { title: i === 3 ? 'Turbo' : 'Classic' },
+      context: {
+        coffeeName: i === 4 ? 'Other' : 'A | B + C', grinderModel: i === 2 ? 'Conical' : 'Flat',
+        targetDoseWeight: 17 + i, targetYield: 34 + i * 2, grinderSetting: String(10 + i),
+      },
+    },
+  }))
+  await page.route('**/api/v1/shots?*', route => {
+    const id = new URL(route.request().url()).searchParams.get('ids')
+    return route.fulfill({ json: { items: id ? shots.filter(s => s.id === id) : shots, total: shots.length } })
+  })
+  let update
+  await page.route('**/api/v1/workflow', route => {
+    if (route.request().method() === 'PUT') update = route.request().postDataJSON()
+    return route.fulfill({ json: update ?? { context: {} } })
+  })
+  await page.goto('/#/auto-favorites')
+  const all = page.getByRole('button', { name: 'Bean + Profile + Grinder' })
+  await all.click()
+  const card = page.locator('.auto-fav__card').first()
+  await expect(card).toContainText('2 shots · 2 rated')
+  await expect(card).toContainText('Load Best Shot · 95%')
+  await card.getByText('Show Shots').click()
+  await expect(page).toHaveURL(/history\?/, { timeout: 1500 })
+  await page.reload()
+  await expect(page.locator('.shot-history__row')).toHaveCount(2)
+  await expect(page.locator('.shot-history__group')).toContainText('A | B + C · Classic · Flat')
+  await page.locator('.shot-history__group').click()
+  await expect(page.locator('.shot-history__row')).toHaveCount(5)
+  await page.goto('/#/auto-favorites')
+  await all.click()
+  await card.getByText(/Load Best Shot/).click()
+  await expect.poll(() => update?.context?.targetDoseWeight).toBe(18)
+  expect(update.context).toMatchObject({ targetYield: 36, grinderModel: 'Flat', grinderSetting: '11', coffeeName: 'A | B + C' })
+  expect(update.profile.title).toBe('Classic')
 })

@@ -60,28 +60,28 @@ test.describe('ShotComparisonPage chart', () => {
   })
 })
 
-// ---- Shot History: Favorites link in BottomBar ----
+// ---- Shot History: Best Brews link in BottomBar ----
 
 test.describe('ShotHistoryPage bottom bar', () => {
-  test('shows Favorites button in bottom bar', async ({ page }) => {
+  test('shows Best Brews button in bottom bar', async ({ page }) => {
     await loadApp(page)
     await page.waitForTimeout(500)
 
     await page.evaluate(() => window.__vueRouter.push('/history'))
     await page.waitForTimeout(2000)
 
-    const favBtn = page.locator('.shot-history__bottom-btn', { hasText: 'Favorites' })
+    const favBtn = page.locator('.shot-history__bottom-btn', { hasText: 'Best Brews' })
     await expect(favBtn).toBeVisible()
   })
 
-  test('Favorites button navigates to auto-favorites', async ({ page }) => {
+  test('Best Brews button navigates to auto-favorites', async ({ page }) => {
     await loadApp(page)
     await page.waitForTimeout(500)
 
     await page.evaluate(() => window.__vueRouter.push('/history'))
     await page.waitForTimeout(2000)
 
-    await page.locator('.shot-history__bottom-btn', { hasText: 'Favorites' }).click()
+    await page.locator('.shot-history__bottom-btn', { hasText: 'Best Brews' }).click()
     await page.waitForTimeout(1000)
 
     await expect(page).toHaveURL(/auto-favorites/)

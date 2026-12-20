@@ -1,146 +1,61 @@
 <script setup>
-import { ref, computed, inject, onMounted } from 'vue'
+import { ref, computed, inject, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import BottomBar from '../components/BottomBar.vue'
 import { useShotCache } from '../composables/useShotCache'
 import { getShot } from '../api/rest.js'
+import { groupOptions, rankBrews } from '../composables/brewGroups'
+import { buildShotWorkflowUpdate } from '../composables/useComboApply'
 
+const beans = inject('beansApi', null)
 const router = useRouter()
 const toast = inject('toast', null)
 const updateWorkflow = inject('updateWorkflow')
 
 const loading = ref(true)
-const groups = ref([])
-const allShotsCache = ref([])
-const groupBy = ref('bean+profile') // 'bean', 'profile', 'bean+profile', 'bean+profile+grinder'
-
-const GROUP_OPTIONS = [
-  { value: 'bean', label: 'Bean' },
-  { value: 'profile', label: 'Profile' },
-  { value: 'bean+profile', label: 'Bean + Profile' },
-  { value: 'bean+profile+grinder', label: 'All' },
-]
-
-function groupKey(shot, mode) {
-  const bean = [shot.coffeeRoaster, shot.coffeeName].filter(Boolean).join(' — ') || 'Unknown bean'
-  const profile = shot.profileName || 'Unknown profile'
-  const grinder = shot.grinderModel || 'Unknown grinder'
-  if (mode === 'bean') return bean
-  if (mode === 'profile') return profile
-  if (mode === 'bean+profile') return `${bean} | ${profile}`
-  return `${bean} | ${profile} | ${grinder}`
-}
-
-function groupLabel(key) {
-  return key
-}
-
 const shotCache = useShotCache()
+const groupBy = ref('bean+profile')
+const applying = ref(false)
+const failed = ref(false)
+const shots = computed(() => shotCache.slim.value ?? [])
+const groups = computed(() => rankBrews(shots.value, groupBy.value))
 
 async function loadAllShots() {
   loading.value = true
+  failed.value = false
   try {
-    const shots = await shotCache.ensureSlim()
-    allShotsCache.value = shots
-    computeGroups(shots)
+    await shotCache.ensureSlim()
   } catch {
-    toast?.error('Failed to load shots')
+    failed.value = true
   } finally {
     loading.value = false
   }
 }
 
-function computeGroups(shots) {
-  const map = new Map()
-
-  for (const shot of shots) {
-    const key = groupKey(shot, groupBy.value)
-    if (!map.has(key)) {
-      map.set(key, {
-        key,
-        shots: [],
-        totalRating: 0,
-        ratedCount: 0,
-        totalDose: 0,
-        totalYield: 0,
-        totalDuration: 0,
-        doseCount: 0,
-        // Cache stores summary records without profile; remember the shot id
-        // of the most recent member so "Load" can refetch the full shot.
-        lastShotId: shot.id ?? shot.shotId ?? null,
-        lastProfileName: shot.profileName,
-      })
-    }
-    const g = map.get(key)
-    g.shots.push(shot)
-    if (shot.rating > 0) {
-      g.totalRating += shot.rating
-      g.ratedCount++
-    }
-    if (shot.doseIn > 0) { g.totalDose += shot.doseIn; g.doseCount++ }
-    if (shot.doseOut > 0) g.totalYield += shot.doseOut
-    if (shot.duration > 0) g.totalDuration += shot.duration
-  }
-
-  // Convert to array with computed averages, sort by avg rating desc then count desc
-  const result = []
-  for (const g of map.values()) {
-    const count = g.shots.length
-    result.push({
-      key: g.key,
-      count,
-      avgRating: g.ratedCount > 0 ? g.totalRating / g.ratedCount : 0,
-      avgDose: g.doseCount > 0 ? g.totalDose / g.doseCount : 0,
-      avgYield: g.doseCount > 0 ? g.totalYield / g.doseCount : 0,
-      avgDuration: count > 0 ? g.totalDuration / count : 0,
-      lastShotId: g.lastShotId,
-      lastProfileName: g.lastProfileName,
-      lastShot: g.shots[0], // most recent (shots come desc by timestamp)
-    })
-  }
-
-  result.sort((a, b) => {
-    if (b.avgRating !== a.avgRating) return b.avgRating - a.avgRating
-    return b.count - a.count
-  })
-
-  groups.value = result
+function bestLabel(shot) {
+  const date = new Date(shot.timestamp ?? shot.date)
+  const when = Number.isFinite(date.getTime()) ? date.toLocaleString() : shot.id ?? shot.shotId
+  return `${shot.rating}% · ${when}`
 }
 
-function changeGroupBy(mode) {
-  groupBy.value = mode
-  if (allShotsCache.value.length > 0) {
-    computeGroups(allShotsCache.value)
-  } else {
-    loadAllShots()
-  }
-}
-
-async function loadProfile(group) {
-  if (!group.lastShotId) {
-    toast?.warning('No profile data available')
-    return
-  }
+async function loadBest(shot) {
+  if (applying.value) return
+  applying.value = true
   try {
-    // Cache is slim; refetch the shot to get the profile.
-    const shot = await getShot(group.lastShotId)
-    const profile = shot?.profile ?? shot?.workflow?.profile
-    if (!profile) {
-      toast?.warning('No profile data available')
-      return
-    }
-    await updateWorkflow({ profile })
-    toast?.success('Profile loaded')
+    const full = await getShot(shot.id ?? shot.shotId)
+    const update = await buildShotWorkflowUpdate(full, { beans })
+    await updateWorkflow(update)
+    toast?.success('Workflow loaded from shot')
     router.push('/')
   } catch {
-    toast?.error('Failed to load profile')
+    toast?.error('Failed to load workflow')
+  } finally {
+    applying.value = false
   }
 }
 
 function showShots(group) {
-  // Navigate to shot history — the server search will find matching shots
-  const searchTerm = group.key.split(' | ')[0] // use first part (bean name) as search
-  router.push(`/history?search=${encodeURIComponent(searchTerm)}`)
+  router.push({ path: '/history', query: { by: groupBy.value, group: group.key } })
 }
 
 function formatDuration(seconds) {
@@ -148,7 +63,10 @@ function formatDuration(seconds) {
   return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 }
 
-onMounted(loadAllShots)
+watch(shotCache.slim, value => {
+  if (!value) loadAllShots()
+  else loading.value = false
+}, { immediate: true })
 </script>
 
 <template>
@@ -156,11 +74,11 @@ onMounted(loadAllShots)
     <!-- Group by selector -->
     <div class="auto-fav__filter">
       <button
-        v-for="opt in GROUP_OPTIONS"
+        v-for="opt in groupOptions"
         :key="opt.value"
         class="auto-fav__group-btn"
         :class="{ 'auto-fav__group-btn--active': groupBy === opt.value }"
-        @click="changeGroupBy(opt.value)"
+        @click="groupBy = opt.value"
       >
         {{ opt.label }}
       </button>
@@ -169,6 +87,8 @@ onMounted(loadAllShots)
     <div class="auto-fav__list">
       <div v-if="loading" class="auto-fav__loading">Analyzing shots...</div>
 
+      <button v-else-if="failed" class="auto-fav__action-btn" @click="loadAllShots">Could not load shots · Retry</button>
+      <p v-else-if="shots.length">Recent shots: {{ shots.length }} · Group averages ranked by rating. Unrated shots don’t count toward ratings. Load uses the newest top-rated shot.</p>
       <div v-else-if="groups.length === 0" class="auto-fav__empty">
         No shots recorded yet.
       </div>
@@ -179,8 +99,8 @@ onMounted(loadAllShots)
         class="auto-fav__card"
       >
         <div class="auto-fav__card-header">
-          <span class="auto-fav__card-title">{{ group.key }}</span>
-          <span class="auto-fav__card-count">{{ group.count }} shot{{ group.count !== 1 ? 's' : '' }}</span>
+          <span class="auto-fav__card-title">{{ group.label }}</span>
+          <span class="auto-fav__card-count">{{ group.count }} shot{{ group.count !== 1 ? 's' : '' }} · {{ group.ratedCount }} rated</span>
         </div>
 
         <div class="auto-fav__card-metrics">
@@ -203,17 +123,17 @@ onMounted(loadAllShots)
         </div>
 
         <div class="auto-fav__card-actions">
-          <button class="auto-fav__action-btn" @click="loadProfile(group)">
-            Load
+          <button v-if="group.best" class="auto-fav__action-btn" :disabled="applying" @click="loadBest(group.best)">
+            Load Best Shot · {{ bestLabel(group.best) }}
           </button>
-          <button class="auto-fav__action-btn auto-fav__action-btn--secondary" @click="showShots(group)">
+          <button class="auto-fav__action-btn auto-fav__action-btn--secondary" :disabled="applying" @click="showShots(group)">
             Show Shots
           </button>
         </div>
       </div>
     </div>
 
-    <BottomBar title="Auto-Favorites" @back="router.back()" />
+    <BottomBar title="Best Brews" @back="router.back()" />
   </div>
 </template>
 
