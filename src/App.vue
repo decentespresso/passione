@@ -265,12 +265,10 @@ function onDevicePickerCancel() {
 const transitionName = ref('')
 let autoNavActive = false
 
-// Mark auto-navigation before router.replace — also bypass the 300ms debounce
-// guard so machine-state-driven navigation is never silently swallowed.
+// Skip the fade on machine-driven replacements.
 const origReplace = router.replace.bind(router)
 router.replace = function (...args) {
   autoNavActive = true
-  router._skipDebounce = true
   return origReplace(...args)
 }
 

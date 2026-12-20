@@ -1,5 +1,4 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
-import { isConfirmedLeave } from '../composables/useDraftLeave'
 import IdlePage from '../pages/IdlePage.vue'
 
 // P6-5: Lazy-load all pages except IdlePage (landing page) for code-splitting
@@ -63,31 +62,7 @@ const router = createRouter({
   routes,
 })
 
-// P0-9: Navigation guard — 300ms debounce to prevent double-tap
-// Machine-state-driven navigation (router.replace from App.vue watcher) bypasses
-// the debounce via router._skipDebounce so state transitions are never swallowed.
-let lastNavTime = 0
-const NAV_DEBOUNCE_MS = 300
-
-router.beforeEach((to, from, next) => {
-  const now = Date.now()
-  // Allow the initial navigation (START_LOCATION has no matched routes)
-  if (to.path === from.path && to.fullPath === from.fullPath && from.matched.length > 0) {
-    next(false)
-    return
-  }
-  if (router._skipDebounce || isConfirmedLeave(to)) {
-    router._skipDebounce = false
-    lastNavTime = now
-    next()
-    return
-  }
-  if (now - lastNavTime < NAV_DEBOUNCE_MS) {
-    next(false)
-    return
-  }
-  lastNavTime = now
-  next()
-})
-
+// Vue Router already suppresses duplicate destinations. A time window here
+// also blocked distinct actions (e.g. Show Shots immediately after opening
+// Best Brews) and could swallow machine-state navigation.
 export default router

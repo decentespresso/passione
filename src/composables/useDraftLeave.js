@@ -1,29 +1,23 @@
 import { ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 
-// A confirmed destination is an intentional action, not a second accidental
-// tap. Scope the exemption to this exact navigation, never the following one.
-const confirmed = new WeakSet()
-export const isConfirmedLeave = to => confirmed.has(to)
-
 export function useDraftLeave(dirty, saving, save) {
   const confirmLeave = ref(false)
   const leaveFailed = ref(false)
   let pending
 
-  onBeforeRouteLeave(to => {
+  onBeforeRouteLeave(() => {
     if (saving.value) return false
     if (!dirty.value) return true
-    pending?.resolve(false)
+    pending?.(false)
     confirmLeave.value = true
     leaveFailed.value = false
-    return new Promise(resolve => { pending = { to, resolve } })
+    return new Promise(resolve => { pending = resolve })
   })
 
   function finish(leave) {
     if (!pending || saving.value) return
-    if (leave) confirmed.add(pending.to)
-    pending.resolve(leave)
+    pending(leave)
     pending = null
     confirmLeave.value = false
   }
