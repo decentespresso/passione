@@ -229,7 +229,8 @@ test.describe('Complete user session', () => {
     const saveAsNewBtn = page.locator('[data-testid="wfe-save-as-new"]')
     if (await saveAsNewBtn.isVisible().catch(() => false)) {
       await saveAsNewBtn.click()
-      await page.waitForTimeout(1000)
+      await page.getByRole('button', { name: 'Create Recipe' }).click()
+      await expect(page.locator('.preset-edit-popup')).toBeHidden()
     }
 
     // ------------------------------------------------------------------

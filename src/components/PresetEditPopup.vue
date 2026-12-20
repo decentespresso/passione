@@ -5,6 +5,8 @@ import { LIMITS } from '../constants/limits'
 
 const props = defineProps({
   /** Whether the popup is visible */
+  busy: Boolean,
+  error: String,
   visible: { type: Boolean, default: false },
   /** The preset being edited (null = new preset) */
   preset: { type: Object, default: null },
@@ -37,6 +39,7 @@ const flushFlow = ref(6.0)
 const showDeleteConfirm = ref(false)
 
 const title = computed(() => {
+  if (props.operationType === 'combo') return props.isExisting ? 'Manage Recipe' : 'Save as New Recipe'
   if (props.isExisting) return 'Edit Preset'
   return 'New Preset'
 })
@@ -72,7 +75,7 @@ watch(() => props.visible, (val) => {
 
 function buildResult() {
   const result = {
-    name: name.value,
+    name: name.value.trim(),
     emoji: emoji.value,
   }
   if (props.operationType === 'steam') {
@@ -89,6 +92,7 @@ function buildResult() {
 }
 
 function onSave() {
+  if (props.busy || (props.operationType === 'combo' && !name.value.trim())) return
   emit('save', buildResult())
 }
 
@@ -101,7 +105,7 @@ function onDelete() {
 }
 
 function onCancel() {
-  emit('cancel')
+  if (!props.busy) emit('cancel')
 }
 </script>
 
@@ -127,7 +131,7 @@ function onCancel() {
               v-model="name"
               class="preset-edit-popup__input"
               type="text"
-              placeholder="Preset name"
+              :placeholder="operationType === 'combo' ? 'Recipe name' : 'Preset name'"
               maxlength="40"
             />
           </div>
@@ -217,7 +221,8 @@ function onCancel() {
           </template>
         </div>
 
-        <div class="preset-edit-popup__actions">
+        <span v-if="error" role="alert">{{ error }}</span>
+        <div class="preset-edit-popup__actions" :inert="busy || undefined">
           <button
             v-if="isExisting"
             class="preset-edit-popup__btn preset-edit-popup__btn--delete"
@@ -229,8 +234,8 @@ function onCancel() {
           <button class="preset-edit-popup__btn preset-edit-popup__btn--cancel" @click="onCancel">
             Cancel
           </button>
-          <button class="preset-edit-popup__btn preset-edit-popup__btn--save" @click="onSave">
-            Save
+          <button class="preset-edit-popup__btn preset-edit-popup__btn--save" :disabled="busy || (operationType === 'combo' && !name.trim())" @click="onSave">
+            {{ busy ? 'Saving…' : operationType === 'combo' && !isExisting ? 'Create Recipe' : 'Save' }}
           </button>
         </div>
       </div>

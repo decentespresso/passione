@@ -106,7 +106,7 @@ const refsForEditor = {
 // ---- Live-apply composable ----
 const {
   buildWorkflowUpdate,
-  applyToLiveWorkflow,
+  applyToLiveWorkflow, applyFailed,
   buildTemperatureOverrideProfile,
 } = useRecipeLiveApply(refsForEditor, {
   settings, workflow, updateWorkflow,
@@ -359,7 +359,7 @@ function daysSinceRoast(batch) {
 const selectionBusy = ref(false)
 
 async function onPresetSelect(index) {
-  if (!settings || selectionBusy.value) return
+  if (!settings || selectionBusy.value || savingRecipe.value) return
   const combo = workflowCombos.value[index]
   if (!combo) return
   selectionBusy.value = true
@@ -370,6 +370,8 @@ async function onPresetSelect(index) {
     })
     if (editorDisposed) return
     await updateWorkflow(update) // the single intentional PUT
+    applyFailed.value = false
+    saveFailed.value = false
     if (editorDisposed) return
     // Gateway echo Profile carries no id (Profile.toJson) — keep the catalog
     // profileId/title on the form so the saved recipe stays linked by identity.
@@ -396,42 +398,28 @@ const editPopupIndex = ref(-1)
 function onComboEdit(index) {
   const combo = workflowCombos.value[index]
   if (!combo) return
+  saveFailed.value = false
   editPopupPreset.value = combo
   editPopupIndex.value = index
   editPopupVisible.value = true
 }
 
-function onComboEditSave(updated) {
-  if (!settings || editPopupIndex.value < 0) return
-  const combos = [...workflowCombos.value]
-  combos[editPopupIndex.value] = { ...combos[editPopupIndex.value], name: updated.name, emoji: updated.emoji }
-  settings.settings.workflowCombos = combos
-  editPopupVisible.value = false
+async function onComboEditSave(updated) {
+  if (await saveRecipe(editPopupIndex.value, updated)) editPopupVisible.value = false
 }
 
-function onComboEditDelete() {
-  if (!settings || editPopupIndex.value < 0) return
-  const combos = [...workflowCombos.value]
-  combos.splice(editPopupIndex.value, 1)
-  settings.settings.workflowCombos = combos
-  if (selectedIndex.value >= combos.length) {
-    settings.settings.selectedWorkflowCombo = combos.length - 1
-  }
-  editPopupVisible.value = false
+async function onComboEditDelete() {
+  if (editPopupIndex.value >= 0 && await deleteRecipe(editPopupIndex.value)) editPopupVisible.value = false
 }
 
 function onComboEditCancel() {
+  if (savingRecipe.value) return
+  saveFailed.value = false
   editPopupVisible.value = false
 }
 
-// ---- Persist composable ----
-const {
-  saveToSelectedCombo,
-  saveAsNew,
-} = useRecipePersist(refsForEditor, {
-  settings, toast, t,
-  comboValues, linkedBean,
-  selectedIndex, workflowCombos,
+const { savingRecipe, saveFailed, saveRecipe, deleteRecipe, suggestedName } = useRecipePersist(refsForEditor, {
+  settings, toast, t, comboValues, linkedBean, selectedIndex, workflowCombos,
 })
 
 // ---- Suggestion lists: merge saved combos with shot-history mining ----
@@ -457,30 +445,10 @@ const basketTypeSuggestions = computed(() => mergeSorted(
   historySuggestions.value.basketType,
 ))
 
-// ---- Save action handlers ----
-//
-// Under the new model there is no unsaved-state guard: the live workflow
-// is auto-applied on every edit, and the saved combo is only mutated when
-// the user explicitly taps Save or Save as New Recipe. Exit (Home) is
-// always free — nothing is ever "lost" because live state is always live
-// and combo state is always deliberate.
-
-function onSaveClick() {
-  if (selectedIndex.value < 0) return
-  const combo = workflowCombos.value[selectedIndex.value]
-  saveToSelectedCombo()
-  toast?.success(t('recipe.toastSaved', { name: combo?.name || t('recipe.title') }))
-}
-
-// Save as New Recipe: create a new combo from the current form state,
-// select it, then immediately open the rename popup so the user can
-// customize the auto-generated name without it being a two-step flow.
 function onSaveAsNewClick() {
-  const index = saveAsNew()
-  if (index < 0) return
-  // Open the rename popup pointed at the freshly-created combo
-  editPopupIndex.value = index
-  editPopupPreset.value = workflowCombos.value[index]
+  saveFailed.value = false
+  editPopupIndex.value = -1
+  editPopupPreset.value = { name: suggestedName(), emoji: '' }
   editPopupVisible.value = true
 }
 
@@ -507,17 +475,16 @@ watch(() => workflow?.profile, (newProfile) => {
 <template>
   <div class="recipe-editor">
     <div v-if="!hydrating" class="recipe-editor__main">
-      <!-- Left rail: vertical recipe list + "+ New" button. -->
+      <!-- Left rail: vertical recipe list. -->
       <div class="recipe-editor__rail">
         <RecipePillRail
           :presets="workflowCombos"
           :selected-index="selectedIndex"
           :modified="dirty && selectedIndex >= 0"
-          :disabled="selectionBusy"
+          :disabled="selectionBusy || savingRecipe"
           :aria-label="t('recipe.recipes')"
           @select="onPresetSelect"
           @edit="onComboEdit"
-          @new="onSaveAsNewClick"
         />
         <span v-if="selectionBusy" class="recipe-editor__selecting">
           {{ t('recipe.loadingRecipe') || 'Loading recipe…' }}
@@ -542,7 +509,7 @@ watch(() => workflow?.profile, (newProfile) => {
             <span v-if="recipeSummary" class="recipe-editor__header-summary">{{ recipeSummary }}</span>
           </div>
           <div class="recipe-editor__header-right">
-            <span v-if="dirty" class="recipe-editor__badge" data-testid="recipe-modified-badge">
+            <span v-if="dirty && selectedIndex >= 0" class="recipe-editor__badge" data-testid="recipe-modified-badge">
               {{ t('recipe.modified') }}
             </span>
             <div class="recipe-editor__actions">
@@ -550,8 +517,8 @@ watch(() => workflow?.profile, (newProfile) => {
                 v-if="selectedIndex >= 0 && dirty"
                 class="recipe-editor__save-btn"
                 data-testid="wfe-save"
-                :disabled="selectionBusy"
-                @click="onSaveClick"
+                :disabled="selectionBusy || savingRecipe"
+                @click="saveRecipe(selectedIndex)"
               >
                 <svg class="recipe-editor__save-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
@@ -561,10 +528,9 @@ watch(() => workflow?.profile, (newProfile) => {
                 {{ t('recipe.save') }}
               </button>
               <button
-                v-if="dirty"
                 class="recipe-editor__save-btn recipe-editor__save-btn--secondary"
                 data-testid="wfe-save-as-new"
-                :disabled="selectionBusy"
+                :disabled="selectionBusy || savingRecipe"
                 @click="onSaveAsNewClick"
               >
                 <svg class="recipe-editor__save-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -576,6 +542,12 @@ watch(() => workflow?.profile, (newProfile) => {
           </div>
         </div>
 
+        <div class="recipe-editor__live" role="status">
+          <span v-if="applyFailed">{{ t('recipe.applyFailed') }} <button @click="applyToLiveWorkflow">Retry</button></span>
+          <span v-else>Changes apply to your next brew immediately.</span>
+          <span v-if="saveFailed && !editPopupVisible">{{ t('recipe.storeFailed') }}</span>
+          <button v-if="selectedIndex >= 0 && (dirty || applyFailed)" :disabled="savingRecipe" @click="onPresetSelect(selectedIndex)">Restore Recipe</button>
+        </div>
         <div class="recipe-editor__grid">
           <!-- ══════════════════════════════════════════════════════════
                Section 1: Brew Plan
@@ -963,7 +935,9 @@ watch(() => workflow?.profile, (newProfile) => {
       :visible="editPopupVisible"
       :preset="editPopupPreset"
       operation-type="combo"
-      :is-existing="true"
+      :is-existing="editPopupIndex >= 0"
+      :busy="savingRecipe"
+      :error="saveFailed ? t('recipe.storeFailed') : ''"
       @save="onComboEditSave"
       @delete="onComboEditDelete"
       @cancel="onComboEditCancel"
@@ -1121,6 +1095,23 @@ watch(() => workflow?.profile, (newProfile) => {
   display: flex;
   gap: 8px;
   flex-shrink: 0;
+}
+
+.recipe-editor__live {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-label);
+}
+.recipe-editor__live button {
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--color-primary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-button);
 }
 
 /* ---- Single-column stack ---- */

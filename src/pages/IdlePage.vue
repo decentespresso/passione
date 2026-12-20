@@ -1,9 +1,8 @@
 <script setup>
 import { ref, computed, inject, provide, onMounted, onUnmounted, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import LayoutWidget from '../components/LayoutWidget.vue'
-import PresetEditPopup from '../components/PresetEditPopup.vue'
 import LayoutEditOverlay from '../components/LayoutEditOverlay.vue'
 import { useLayout } from '../composables/useLayout.js'
 import { isComboModifiedVsWorkflow } from '../composables/useComboDirty.js'
@@ -15,6 +14,7 @@ import { profileFirstStepTemp } from '../composables/useProfileCurve.js'
 
 const { t } = useI18n()
 const route = useRoute()
+const router = useRouter()
 
 // Layout system
 const { layout, loaded: layoutLoaded, load: loadLayout, STACK_ZONES } = useLayout()
@@ -124,10 +124,6 @@ const selectedComboModified = computed(() => {
   return isComboModifiedVsWorkflow(saved, workflow)
 })
 
-const editPopupVisible = ref(false)
-const editPopupPreset = ref(null)
-const editPopupIndex = ref(-1)
-
 // Single-flight guard: while a recipe load is in flight, further recipe taps
 // are ignored (never queued) and the widget controls are visually disabled so a
 // user can't start an old workflow while a new one is still being resolved.
@@ -167,34 +163,7 @@ async function onComboSelect(index) {
 }
 
 function onComboEdit(index) {
-  const combo = workflowCombos.value[index]
-  if (!combo) return
-  editPopupPreset.value = combo
-  editPopupIndex.value = index
-  editPopupVisible.value = true
-}
-
-function onComboEditSave(updated) {
-  if (!settings || editPopupIndex.value < 0) return
-  const combos = [...workflowCombos.value]
-  combos[editPopupIndex.value] = { ...combos[editPopupIndex.value], name: updated.name, emoji: updated.emoji }
-  settings.settings.workflowCombos = combos
-  editPopupVisible.value = false
-}
-
-function onComboEditDelete() {
-  if (!settings || editPopupIndex.value < 0) return
-  const combos = [...workflowCombos.value]
-  combos.splice(editPopupIndex.value, 1)
-  settings.settings.workflowCombos = combos
-  if (selectedWorkflowCombo.value >= combos.length) {
-    settings.settings.selectedWorkflowCombo = combos.length - 1
-  }
-  editPopupVisible.value = false
-}
-
-function onComboEditCancel() {
-  editPopupVisible.value = false
+  if (!recipeSelectionBusy.value && index === selectedWorkflowCombo.value) router.push('/recipe/edit')
 }
 
 // Starts never navigate. Success is followed by the machine reporting the
@@ -358,16 +327,6 @@ onMounted(() => {
     <!-- Layout edit overlay -->
     <LayoutEditOverlay v-if="isEditMode" />
 
-    <!-- Combo quick edit popup -->
-    <PresetEditPopup
-      :visible="editPopupVisible"
-      :preset="editPopupPreset"
-      operation-type="combo"
-      :is-existing="true"
-      @save="onComboEditSave"
-      @delete="onComboEditDelete"
-      @cancel="onComboEditCancel"
-    />
   </div>
 </template>
 

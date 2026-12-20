@@ -64,11 +64,12 @@ function onClick(index, event) {
   }
 
   // Check if this preset is already selected (either via props or our local tracking)
-  const isSelected = index === props.selectedIndex || index === lastEmittedSelectIndex
+  const isSelected = index === props.selectedIndex || (props.confirmActivate && index === lastEmittedSelectIndex)
 
   if (isSelected) {
-    // If activation is disabled, tap-on-selected is a no-op
+    // A modified recipe can be restored by selecting it again.
     if (!props.confirmActivate) {
+      if (props.modified) emit('select', index)
       clearConfirm()
       return
     }

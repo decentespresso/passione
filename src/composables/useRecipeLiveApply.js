@@ -1,4 +1,4 @@
-import { watch, onBeforeUnmount } from 'vue'
+import { ref, watch, onBeforeUnmount } from 'vue'
 import { roundGrinderSetting } from './useGrinderSetting.js'
 import { applyBrewTemperatureOverride } from './useProfileCurve.js'
 
@@ -101,10 +101,10 @@ export function useRecipeLiveApply(refs, ctx) {
   })
 
   // ---- Apply current form state to the live workflow (no combo mutation) ----
-  // `_applyFailed` is reset on every success so each run of consecutive
+  // `applyFailed.value` is reset on every success so each run of consecutive
   // failures surfaces exactly one user-facing toast (no time-based spam
   // guard — a success clears it, so a fresh failure run can toast again).
-  let _applyFailed = false
+  const applyFailed = ref(false)
   async function applyToLiveWorkflow() {
     const sentRuntimeGeneration = { ...runtimeGeneration }
     const setting = refs.grinderSetting.value
@@ -129,11 +129,11 @@ export function useRecipeLiveApply(refs, ctx) {
       for (const key of Object.keys(runtimeDirty)) {
         if (runtimeGeneration[key] === sentRuntimeGeneration[key]) runtimeDirty[key] = false
       }
-      _applyFailed = false
+      applyFailed.value = false
     } catch (err) {
       console.warn('[useRecipeLiveApply] live workflow update failed:', err)
-      if (!_applyFailed) {
-        _applyFailed = true
+      if (!applyFailed.value) {
+        applyFailed.value = true
         toast?.error?.(t?.('recipe.applyFailed') ?? 'Failed to apply this change to the machine')
       }
     }
@@ -207,6 +207,7 @@ export function useRecipeLiveApply(refs, ctx) {
 
   return {
     buildWorkflowUpdate,
+    applyFailed,
     applyToLiveWorkflow,
     buildTemperatureOverrideProfile,
   }

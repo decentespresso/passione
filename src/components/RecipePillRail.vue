@@ -20,7 +20,7 @@ const props = defineProps({
   disabled: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['select', 'edit', 'new'])
+const emit = defineEmits(['select', 'edit'])
 
 // Track last emitted select index to handle the Vue re-render race
 // (props.selectedIndex may not have updated yet).
@@ -49,9 +49,6 @@ function onEditClick(index) {
   emit('edit', index)
 }
 
-function onNew() {
-  emit('new')
-}
 </script>
 
 <template>
@@ -81,20 +78,15 @@ function onNew() {
         <button
           v-if="preset.index === selectedIndex"
           class="recipe-pill-rail__edit"
-          :aria-label="t('recipe.editRecipe')"
+          :aria-label="t('recipe.manage')"
+          :disabled="disabled"
           @click="onEditClick(preset.index)"
         >
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 20h9" />
-            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
-          </svg>
+          <span aria-hidden="true">•••</span>
         </button>
       </div>
     </div>
 
-    <button class="recipe-pill-rail__new" @click="onNew">
-      {{ t('recipe.newRecipe') }}
-    </button>
   </div>
 </template>
 
@@ -118,10 +110,6 @@ function onNew() {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.recipe-pill-rail__new {
-  flex-shrink: 0;
 }
 
 .recipe-pill-rail__row {
@@ -205,22 +193,4 @@ function onNew() {
   transform: scale(0.96);
 }
 
-.recipe-pill-rail__new {
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 10px;
-  border: 1px dashed var(--color-border);
-  background: transparent;
-  color: var(--color-primary);
-  font-family: var(--font-body);
-  font-size: var(--font-md);
-  font-weight: 600;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-}
-
-.recipe-pill-rail__new:active {
-  opacity: 0.7;
-}
 </style>

@@ -226,6 +226,19 @@ test.describe('Recipe editor', () => {
     await expect(page.locator('.recipe-pill-rail__row--modified')).toHaveCount(0)
   })
 
+  test('failed store update is not presented as a save; Restore re-applies the original', async ({ page, request }) => {
+    await loadAppAt(page, '/recipe/edit')
+    await page.locator('.recipe-pill-rail__pill').first().click()
+    await page.getByTestId('recipe-doseIn').locator('[aria-label="Increase value"]').click()
+    await page.route('**/store/decenza-js/combos', route => route.fulfill({ status: 503 }))
+    await page.getByTestId('wfe-save').click()
+    await expect(page.locator('.recipe-editor__live')).toContainText('Recipe not saved')
+    await expect(page.getByTestId('wfe-save')).toBeVisible()
+    await page.getByText('Restore Recipe', { exact: true }).click()
+    await expect.poll(async () => (await (await request.get('/api/v1/workflow')).json()).context.targetDoseWeight).toBe(18)
+    expect((await readRecipesKV(request)).workflowCombos[0].doseIn).toBe(18)
+  })
+
   test('Save as New Recipe: creates a new recipe and selects it', async ({ page, request }) => {
     await loadAppAt(page, '/recipe/edit')
     await page.waitForSelector('.recipe-editor', { timeout: 5000 })
@@ -244,7 +257,11 @@ test.describe('Recipe editor', () => {
     await page.locator('[data-testid="wfe-save-as-new"]').click()
     await page.waitForTimeout(300)
 
-    // The rename popup opens on the freshly-created recipe
+    // Cancel must not create or select anything.
+    await page.locator('.preset-edit-popup__btn--cancel').click()
+    await expect(page.locator('.recipe-pill-rail__pill')).toHaveCount(1)
+    expect((await readRecipesKV(request)).workflowCombos).toHaveLength(1)
+    await page.getByTestId('wfe-save-as-new').click()
     await expect(page.locator('.preset-edit-popup')).toBeVisible({ timeout: 2000 })
     // Dismiss the popup with the auto-generated name intact
     await page.locator('.preset-edit-popup__btn--save').click()

@@ -28,7 +28,10 @@
   "recipe": {
     "title": "Recipe",
     "recipes": "Recipes",
-    "save": "Save",
+    "save": "Update Recipe",
+    "manage": "Rename or delete recipe",
+    "deleted": "Recipe deleted",
+    "storeFailed": "Recipe not saved. Try again.",
     "saveAsNew": "Save as New Recipe",
     "toastSaved": "Saved to {name}",
     "toastCreated": "Created {name}",

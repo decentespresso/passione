@@ -281,6 +281,7 @@ export function useSettings() {
    * migration mutations don't trigger spurious saves. Guarded against
    * double-arming so repeated load() calls don't compound watchers.
    */
+  let confirmedRecipes = null
   function _armWatchers() {
     if (_watchersArmed) return
     _watchersArmed = true
@@ -289,6 +290,12 @@ export function useSettings() {
         () => keys.map(k => settings[k]),
         () => {
           if (!loaded.value) return
+          if (groupKey === 'combos' && confirmedRecipes) {
+            const same = confirmedRecipes.list === settings.workflowCombos &&
+              confirmedRecipes.index === settings.selectedWorkflowCombo
+            confirmedRecipes = null
+            if (same) return
+          }
           _debouncedSave(groupKey, keys)
         },
         { deep: true }
@@ -332,6 +339,14 @@ export function useSettings() {
    * Force-save a specific setting immediately (bypasses debounce).
    * Resolves true when the store POST succeeded, false otherwise.
    */
+  async function saveRecipes(workflowCombos, selectedWorkflowCombo) {
+    clearTimeout(_saveTimers.combos)
+    await setStoreValue(NAMESPACE, 'combos', { workflowCombos, selectedWorkflowCombo })
+    settings.workflowCombos = workflowCombos
+    settings.selectedWorkflowCombo = selectedWorkflowCombo
+    confirmedRecipes = { list: settings.workflowCombos, index: selectedWorkflowCombo }
+  }
+
   async function saveImmediate(key) {
     const groupKey = _keyToGroup[key]
     if (!groupKey) return false
@@ -361,6 +376,7 @@ export function useSettings() {
     set,
     get,
     saveImmediate,
+    saveRecipes,
   }
 
   return _instance

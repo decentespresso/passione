@@ -1,59 +1,54 @@
-/**
- * Owns recipe-editor persistence: saveToSelectedCombo (overwrites the
- * selected combo with current form state) and saveAsNew (creates a new
- * combo, selects it, fires a toast, returns the new index for the caller
- * to open the rename popup).
- *
- * @param {object} refs   Form refs (destructured)
- * @param {object} ctx     Injected context: { settings, toast, t, comboValues,
- *                         linkedBean, selectedIndex, workflowCombos }
- */
+import { ref } from 'vue'
+
+// Stage the next library separately. The visible list, selection and success
+// message must all describe the same acknowledged store write.
 export function useRecipePersist(refs, ctx) {
-  const {
-    settings, toast, t,
-    comboValues, linkedBean,
-    selectedIndex, workflowCombos,
-  } = ctx
+  const { settings, toast, t, comboValues, linkedBean, selectedIndex, workflowCombos } = ctx
+  const savingRecipe = ref(false)
+  const saveFailed = ref(false)
 
-  // ---- Persist current form state to the selected combo ----
-  // Toast is fired by the caller so it can include the recipe name in the
-  // user-visible message without this function re-reading the combo list.
-  function saveToSelectedCombo() {
-    if (!settings || selectedIndex.value < 0) return
-    const combos = [...workflowCombos.value]
-    const existing = combos[selectedIndex.value]
-    combos[selectedIndex.value] = { ...existing, ...comboValues() }
-    settings.settings.workflowCombos = combos
+  function suggestedName() {
+    return linkedBean.value?.name || refs.coffeeName.value || refs.profileTitle.value || t('recipe.newRecipeName')
   }
 
-  // ---- Save as new recipe ----
-  // Creates a combo from the current form state, selects it, and returns
-  // the new index so the caller can open the rename popup on it. Fires a
-  // "Created …" toast with the auto-generated name. Returns -1 on failure.
-  function saveAsNew() {
-    if (!settings) return -1
-    // Prefer the linked bean's name (coffeeName is blank while linked) so a
-    // recipe created from a bean record still gets a meaningful default name.
-    const autoName = linkedBean.value?.name
-      || refs.coffeeName.value
-      || refs.profileTitle.value
-      || t('recipe.newRecipeName')
-    const vals = {
-      id: crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      name: autoName,
-      emoji: '',
-      ...comboValues(),
+  async function commit(combos, selected, message) {
+    if (savingRecipe.value) return false
+    savingRecipe.value = true
+    saveFailed.value = false
+    try {
+      await settings.saveRecipes(combos, selected)
+      toast?.success(message)
+      return true
+    } catch {
+      saveFailed.value = true
+      toast?.error(t('recipe.storeFailed'))
+      return false
+    } finally {
+      savingRecipe.value = false
     }
-    const combos = [...workflowCombos.value, vals]
-    settings.settings.workflowCombos = combos
-    const newIndex = combos.length - 1
-    settings.settings.selectedWorkflowCombo = newIndex
-    toast?.success(t('recipe.toastCreated', { name: autoName }))
-    return newIndex
   }
 
-  return {
-    saveToSelectedCombo,
-    saveAsNew,
+  function saveRecipe(index, details) {
+    const combos = [...workflowCombos.value]
+    const creating = index < 0
+    const existing = combos[index]
+    const item = creating
+      ? { ...comboValues(), id: crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, ...details }
+      : { ...existing, ...(details ?? comboValues()) }
+    if (creating) combos.push(item)
+    else combos[index] = item
+    return commit(combos, creating ? combos.length - 1 : selectedIndex.value,
+      t(creating ? 'recipe.toastCreated' : 'recipe.toastSaved', { name: item.name }))
   }
+
+  function deleteRecipe(index) {
+    const combos = [...workflowCombos.value]
+    combos.splice(index, 1)
+    const selected = selectedIndex.value
+    // Deleting the selected recipe leaves the current brew unlinked, rather
+    // than making the next Save overwrite a different recipe.
+    return commit(combos, index === selected ? -1 : selected - Number(index < selected), t('recipe.deleted'))
+  }
+
+  return { savingRecipe, saveFailed, saveRecipe, deleteRecipe, suggestedName }
 }

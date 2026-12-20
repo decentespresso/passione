@@ -282,7 +282,7 @@ function onSleep() {
            create their first recipe by tweaking fields and tapping
            "Save as New Recipe". Keeps a single creation path. -->
       <div v-if="workflowCombos.length" class="layout-widget__preset-section">
-        <span class="layout-widget__section-label">{{ t('recipe.recipes') }}</span>
+        <span class="layout-widget__section-label">{{ t('recipe.recipes') }}{{ selectedWorkflowComboModified ? ' · Next brew modified' : '' }}</span>
         <PresetPillRow
           :presets="workflowCombos"
           :selected-index="selectedWorkflowCombo"
