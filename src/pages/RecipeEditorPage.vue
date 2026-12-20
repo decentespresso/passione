@@ -298,7 +298,7 @@ const flushSummary = computed(() =>
 )
 const hotWaterSummary = computed(() =>
   includeHotWater.value
-    ? `${hotWaterVolume.value} g · ${hotWaterTemperature.value} °C`
+    ? `${hotWaterVolume.value} ml · ${hotWaterTemperature.value} °C`
     : t('recipe.opNotIncluded'),
 )
 
@@ -931,7 +931,7 @@ watch(() => workflow?.profile, (newProfile) => {
               <div v-if="expandedOp === 'hotwater'" class="recipe-editor__op-detail">
                 <div class="recipe-editor__field">
                   <label class="recipe-editor__label">{{ t('recipe.volume') }}</label>
-                  <ValueInput v-model="hotWaterVolume" :min="LIMITS.weight.hotWaterMin" :max="LIMITS.weight.hotWaterMax" :step="10" :decimals="0" suffix=" g" :aria-label="t('recipe.volume')" />
+                  <ValueInput v-model="hotWaterVolume" :min="LIMITS.weight.hotWaterMin" :max="LIMITS.weight.hotWaterMax" :step="10" :decimals="0" suffix=" ml" :aria-label="t('recipe.volume')" />
                 </div>
                 <div class="recipe-editor__field">
                   <label class="recipe-editor__label">{{ t('recipe.temperature') }}</label>

@@ -29,7 +29,6 @@ const shotData = inject('shotData', null)
 
 // Volume mode composable (provided by App.vue)
 const volumeMode = inject('volumeMode', null)
-const markUserStop = inject('markUserStop', null)
 
 // P1-7: Track frame transitions for phase markers on the chart
 const frameMarkers = ref([])
@@ -125,7 +124,6 @@ watch(machineState, (state) => {
 
 async function stopEspresso() {
   if (machineState.value !== 'espresso') return
-  markUserStop?.()
   leaveWhenIdle.value = true
   const stopped = await userMachineCommand('idle', toast)
   if (!stopped) leaveWhenIdle.value = false // failed → stay; Stop stays available for retry

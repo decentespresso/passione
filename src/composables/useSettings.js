@@ -38,7 +38,6 @@ const DEFAULT_SETTINGS = {
   hotWaterTemperature: 80,
   hotWaterDuration: 60,    // safety timeout (seconds)
   hotWaterFlow: 6.0,       // mL/s
-  hotWaterMode: 'weight',  // 'weight' or 'volume'
 
   // Flush
   flushDuration: 5,
@@ -192,7 +191,7 @@ export function useSettings() {
     ],
     hotwater: [
       'hotWaterVolume', 'hotWaterTemperature', 'hotWaterDuration', 'hotWaterFlow',
-      'hotWaterMode', 'waterVesselPresets', 'selectedWaterVesselPreset',
+      'waterVesselPresets', 'selectedWaterVesselPreset',
     ],
     flush: [
       'flushDuration', 'flushFlowRate', 'flushTemperature',

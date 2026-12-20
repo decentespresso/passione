@@ -14,7 +14,7 @@ export function reduceScaleFrame(state, data) {
       return { ...state, isConnected: true }
     }
     // Any non-"connected" status clears connection state and stale readings.
-    return { ...state, isConnected: false, weight: 0, flowRate: 0, batteryLevel: null }
+    return { ...state, isConnected: false, timestamp: null, weight: 0, flowRate: 0, batteryLevel: null }
   }
 
   if (typeof data?.weight !== 'number') return state

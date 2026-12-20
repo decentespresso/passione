@@ -1,6 +1,10 @@
 <script setup>
-import { computed, inject, onMounted } from 'vue'
+import { computed, inject, onMounted, ref } from 'vue'
 import { userMachineCommand } from '../composables/useMachineCommand.js'
+
+import { getReaSettings } from '../api/rest'
+import { bootReady } from '../composables/useBootReady'
+import { waterStopHint } from '../composables/operationFeedback'
 
 const machineState = inject('machineState')
 const weight = inject('weight')
@@ -11,29 +15,15 @@ const toast = inject('toast', null)
 
 const isDispensing = computed(() => machineState.value === 'hotWater')
 
-const volume = computed({
-  get: () => settings.settings.hotWaterVolume,
-  set: (v) => { settings.settings.hotWaterVolume = v },
-})
+const volume = computed(() => settings.settings.hotWaterVolume)
+const temperature = computed(() => settings.settings.hotWaterTemperature)
+const bridgeSettings = ref(null)
+const modeHint = computed(() => waterStopHint(bridgeSettings.value, scale.isConnected.value, volume.value))
 
-const temperature = computed({
-  get: () => settings.settings.hotWaterTemperature,
-  set: (v) => { settings.settings.hotWaterTemperature = v },
-})
-
-const isVolumeMode = computed(() => settings.settings.hotWaterMode === 'volume')
-
-const weightProgress = computed(() =>
-  volume.value > 0 ? Math.min(1, weight.value / volume.value) : 0
-)
-
-onMounted(() => {
-  // Pull fresh hot-water settings from the live workflow on mount so values
-  // reflect any updates made elsewhere (workflow editor, other client).
+onMounted(async () => {
   operationSettings?.syncFromWorkflow?.()
-  if (!isVolumeMode.value && scale) {
-    scale.tare().catch(() => {})
-  }
+  await bootReady()
+  bridgeSettings.value = await getReaSettings().catch(() => null)
 })
 
 function stopHotWater() {
@@ -55,18 +45,9 @@ defineExpose({ stopFor: 'hotWater' })
         <div class="hotwater-page__spacer" />
 
         <div class="hotwater-page__progress-section">
-          <span v-if="!isVolumeMode" class="hotwater-page__timer-text">
-            {{ Math.max(0, weight).toFixed(0) }}g / {{ volume }}g
-          </span>
-          <span v-else class="hotwater-page__timer-text">
-            {{ volume }} ml
-          </span>
-          <span v-if="isVolumeMode" class="hotwater-page__mode-hint">
-            Dispensing (flowmeter)
-          </span>
-          <div v-if="!isVolumeMode" class="hotwater-page__progress-bar">
-            <div class="hotwater-page__progress-fill" :style="{ transform: 'scaleX(' + weightProgress + ')' }" />
-          </div>
+          <span class="hotwater-page__timer-text">{{ volume }} ml</span>
+          <span class="hotwater-page__mode-hint">{{ modeHint }}</span>
+          <span v-if="scale.isConnected.value && scale.timestamp.value">Scale: {{ weight.toFixed(1) }} g</span>
         </div>
 
         <div class="hotwater-page__spacer" />
@@ -84,8 +65,8 @@ defineExpose({ stopFor: 'hotWater' })
             <span class="hotwater-page__idle-label">Temperature</span>
           </div>
           <div class="hotwater-page__idle-info">
-            <span class="hotwater-page__idle-value">{{ volume }}{{ isVolumeMode ? ' ml' : ' g' }}</span>
-            <span class="hotwater-page__idle-label">{{ isVolumeMode ? 'Volume' : 'Weight' }}</span>
+            <span class="hotwater-page__idle-value">{{ volume }} ml</span>
+            <span class="hotwater-page__idle-label">Volume</span>
           </div>
           <button class="hotwater-page__start-btn" @click="startHotWater">
             Start Hot Water
@@ -130,23 +111,6 @@ defineExpose({ stopFor: 'hotWater' })
 .hotwater-page__mode-hint {
   font-size: var(--font-label);
   color: var(--color-text-secondary);
-}
-
-.hotwater-page__progress-bar {
-  width: 100%;
-  max-width: 500px;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--color-surface);
-}
-
-.hotwater-page__progress-fill {
-  height: 100%;
-  width: 100%;
-  border-radius: 4px;
-  background: var(--color-primary);
-  transform-origin: left;
-  transition: transform 0.1s linear;
 }
 
 .hotwater-page__stop-btn,

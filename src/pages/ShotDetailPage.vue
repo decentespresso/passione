@@ -1,4 +1,5 @@
 <script setup>
+import { shotEndLabel } from '../composables/operationFeedback'
 import { ref, shallowRef, markRaw, computed, onMounted, watch, inject } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HistoryShotGraph from '../components/HistoryShotGraph.vue'
@@ -236,6 +237,8 @@ async function uploadToVisualizer() {
       <div v-if="positionText" class="shot-detail__position">
         {{ positionText }}
       </div>
+
+      <div v-if="shotEndLabel(shot.stopReason)">{{ shotEndLabel(shot.stopReason) }}</div>
 
       <!-- Metrics row -->
       <div class="shot-detail__metrics">

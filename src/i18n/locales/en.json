@@ -245,12 +245,9 @@
   },
   "operations": {
     "stop": "Stop",
-    "steamComplete": "Steam Complete",
-    "hotWaterComplete": "Hot Water Complete",
-    "flushComplete": "Flush Complete",
-    "complete": "Complete",
-    "stoppedManually": "Stopped manually",
-    "targetWeightReached": "Target weight reached",
-    "profileComplete": "Profile complete"
+    "steamEnded": "Steam ended",
+    "hotWaterEnded": "Hot water ended",
+    "flushEnded": "Flush ended",
+    "shotEnded": "Shot ended"
   }
 }

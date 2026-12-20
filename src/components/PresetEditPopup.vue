@@ -171,11 +171,11 @@ function onCancel() {
           <!-- Hot water-specific fields -->
           <template v-if="operationType === 'hotwater'">
             <div class="preset-edit-popup__field">
-              <label class="preset-edit-popup__label">Volume / Weight</label>
+              <label class="preset-edit-popup__label">Volume</label>
               <ValueInput
                 :model-value="hotWaterVolume"
                 :min="LIMITS.weight.hotWaterMin" :max="LIMITS.weight.hotWaterMax" :step="10" :decimals="0"
-                suffix=" g"
+                suffix=" ml"
                 value-color="var(--color-primary)"
                 @update:model-value="hotWaterVolume = $event"
               />

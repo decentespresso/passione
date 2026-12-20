@@ -3,6 +3,7 @@ import { ref, watch, provide, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import StopButton from './components/StopButton.vue'
+import { shotEndLabel } from './composables/operationFeedback'
 import StatusBar from './components/StatusBar.vue'
 import CompletionOverlay from './components/CompletionOverlay.vue'
 import StopReasonOverlay from './components/StopReasonOverlay.vue'
@@ -293,8 +294,7 @@ const completionValue = ref('')
 // ---- P0-6: Stop Reason Overlay (Espresso) ----
 const stopReasonVisible = ref(false)
 const stopReasonText = ref('')
-let userRequestedStop = false
-let lastTargetWeight = 0
+let shotSession = 0
 // Epoch-ms start time of the shot that just ended, captured BEFORE
 // shotData.stop() clears it. Used as a secondary freshness check when
 // the gateway hasn't yet updated the new shot's id via /shots/latest.
@@ -305,12 +305,6 @@ let lastShotStartMs = 0
 // This is the primary freshness signal — `timestamp` fields can be
 // naive-local strings and don't always round-trip through Date.parse.
 let priorLatestShotId = null
-
-// Track whether user explicitly stopped the shot
-function markUserStop() {
-  userRequestedStop = true
-}
-provide('markUserStop', markUserStop)
 
 // Auto-navigation based on machine state transitions
 const STATE_ROUTES = {
@@ -333,7 +327,6 @@ const showGlobalStop = computed(() => isOperating.value && (
 
 function stopOperation() {
   if (!isOperating.value) return
-  if (machine.state.value === 'espresso') markUserStop()
   userMachineCommand('idle', toast)
 }
 
@@ -398,12 +391,11 @@ watch(machine.state, (newState, oldState) => {
 
   // Reset espresso tracking on any transition into espresso state
   if (newState === 'espresso' && oldState !== 'espresso') {
-    userRequestedStop = false
-    lastTargetWeight = workflow.context?.targetYield ?? 36
+    const session = ++shotSession
     // Snapshot "current latest shot id" so the post-shot poll can
     // detect when a NEW record has landed on the gateway (id changed).
     priorLatestShotId = null
-    getLatestShot().then(s => { priorLatestShotId = s?.id ?? null }).catch(() => {})
+    getLatestShot().then(s => { if (session === shotSession) priorLatestShotId = s?.id ?? null }).catch(() => {})
   }
 
   if (targetRoute && route.path !== targetRoute) {
@@ -411,7 +403,8 @@ watch(machine.state, (newState, oldState) => {
     // Note: shotData.start() is handled by the snapshot watcher (line 174+)
     // which correctly waits for RECORDING_SUBSTATES (past preheat).
     if (!keepEditing.value) router.replace(targetRoute)
-  } else if (!targetRoute && oldState && OPERATION_STATES.has(oldState)) {
+  }
+  if (OPERATION_STATES.has(oldState) && oldState !== newState) {
     // Operation ended -- determine overlay/reason
     if (oldState === 'espresso') {
       lastShotStartMs = shotData.shotStartTime.value ?? 0
@@ -424,39 +417,19 @@ watch(machine.state, (newState, oldState) => {
       // poll against `priorLatestShotId` (snapshotted at espresso start) and
       // only push into the cache once the id changes.
       pollAndRefreshLatest()
-      if (route.path !== STATE_ROUTES[oldState]) return
-      // P0-6: Determine stop reason
-      const currentWeight = scale.weight.value ?? 0
-      if (userRequestedStop) {
-        stopReasonText.value = t('operations.stoppedManually')
-      } else if (lastTargetWeight > 0 && currentWeight >= lastTargetWeight * 0.95) {
-        stopReasonText.value = t('operations.targetWeightReached')
-      } else {
-        stopReasonText.value = t('operations.profileComplete')
-      }
+      if (targetRoute || route.path !== STATE_ROUTES[oldState]) return
+      stopReasonText.value = t('operations.shotEnded')
       stopReasonVisible.value = true
-      userRequestedStop = false
       // Linger on espresso page (user can see final shot graph), or go home
       if (!settings.settings.lingerOnEspressoPage) {
         if (route.path !== '/') router.push('/')
       }
       // When lingering, navigation happens on StopReasonOverlay dismiss
     } else {
-      if (route.path !== STATE_ROUTES[oldState]) return
-      // P0-5: Show completion overlay for steam/hotwater/flush
-      const messages = {
-        steam: t('operations.steamComplete'),
-        hotWater: t('operations.hotWaterComplete'),
-        flush: t('operations.flushComplete'),
-      }
-      completionMessage.value = messages[oldState] || t('operations.complete')
-
-      if (oldState === 'hotWater') {
-        completionValue.value = (scale.weight.value ?? 0).toFixed(0) + 'g'
-      } else {
-        const elapsed = machine.shotTime.value
-        completionValue.value = elapsed > 0 ? elapsed.toFixed(1) + 's' : ''
-      }
+      if (targetRoute || route.path !== STATE_ROUTES[oldState]) return
+      completionMessage.value = t(`operations.${oldState}Ended`)
+      const elapsed = machine.shotTime.value
+      completionValue.value = elapsed > 0 ? elapsed.toFixed(1) + 's' : ''
       completionVisible.value = true
       // Navigation happens on dismiss (after 3s)
     }
@@ -483,12 +456,18 @@ watch(() => route.path, () => {
 const LATEST_CACHE_POLL_INTERVAL_MS = 500
 const LATEST_CACHE_POLL_TIMEOUT_MS = 15000
 function pollAndRefreshLatest() {
+  const session = shotSession
   const baselineId = priorLatestShotId
   const deadline = Date.now() + LATEST_CACHE_POLL_TIMEOUT_MS
   const tick = () => {
     getLatestShot().then(shot => {
+      if (session !== shotSession) return
       const id = shot?.id
-      if (id && (baselineId == null || id !== baselineId)) {
+      if (id && (baselineId != null ? id !== baselineId :
+        lastShotStartMs > 0 && Date.parse(shot.timestamp) >= lastShotStartMs - 5000)) {
+        if (stopReasonVisible.value && shotEndLabel(shot.stopReason)) {
+          stopReasonText.value = shotEndLabel(shot.stopReason)
+        }
         shotCache.refreshLatest()
         return
       }
@@ -527,6 +506,8 @@ function onStopReasonDismiss() {
     !!settings.settings.visualizerUsername &&
     !!settings.settings.visualizerShowAfterShot
 
+  const session = shotSession
+  const stillReviewing = () => session === shotSession && route.path === '/espresso' && !isOperating.value
   const sessionStart = lastShotStartMs
   const baselineId = priorLatestShotId
   const deadline = Date.now() + LATEST_SHOT_POLL_TIMEOUT_MS
@@ -536,15 +517,16 @@ function onStopReasonDismiss() {
     const ts = shot.timestamp ?? shot.date
     const shotMs = ts ? Date.parse(ts) : NaN
     if (Number.isFinite(shotMs) && sessionStart > 0) return shotMs >= sessionStart - 5000
-    return true
+    return false
   }
 
   const goHome = () => { if (route.path !== '/') router.push('/') }
   const goReview = (shot) => router.replace(`/shot-review/${encodeURIComponent(shot.id)}`)
 
   const poll = () => {
-    if (route.path !== '/espresso') return // user navigated away
+    if (!stillReviewing()) return
     getLatestShot().then(shot => {
+      if (!stillReviewing()) return
       if (isFreshShot(shot)) {
         if (wantsReview) goReview(shot)
         else goHome()
@@ -553,6 +535,7 @@ function onStopReasonDismiss() {
       if (Date.now() >= deadline) { goHome(); return }
       setTimeout(poll, LATEST_SHOT_POLL_INTERVAL_MS)
     }).catch(() => {
+      if (!stillReviewing()) return
       if (Date.now() >= deadline) goHome()
       else setTimeout(poll, LATEST_SHOT_POLL_INTERVAL_MS)
     })
