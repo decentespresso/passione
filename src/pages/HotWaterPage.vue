@@ -47,7 +47,8 @@ defineExpose({ stopFor: 'hotWater' })
         <div class="hotwater-page__spacer" />
 
         <div class="hotwater-page__progress-section">
-          <span class="hotwater-page__timer-text">{{ volume }} ml</span>
+          <span>Volume limit</span>
+          <span class="hotwater-page__timer-text">{{ volume > 0 ? `${volume} ml` : 'Not set' }}</span>
           <span class="hotwater-page__mode-hint">{{ modeHint }}</span>
           <span v-if="scale.isConnected.value && scale.timestamp.value">Scale: {{ weight.toFixed(1) }} g</span>
         </div>
