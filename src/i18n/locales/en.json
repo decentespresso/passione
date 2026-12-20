@@ -168,6 +168,9 @@
     "searchPlaceholder": "Search profiles...",
     "favorites": "Favorites",
     "profileLoaded": "Profile loaded",
+    "use": "Use Profile",
+    "activated": "Next brew: {title}",
+    "activationFailed": "Could not apply profile. Try again.",
     "failedToLoad": "Failed to load profile",
     "noProfileData": "No profile data available for this shot"
   },

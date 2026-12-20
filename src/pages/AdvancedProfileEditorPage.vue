@@ -1,10 +1,11 @@
 <script setup>
+import { useProfileActivation } from '../composables/useProfileActivation'
 import { ref, computed, inject, onMounted } from 'vue'
 import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
 import BottomBar from '../components/BottomBar.vue'
 import ProfileGraph from '../components/ProfileGraph.vue'
 import ValueInput from '../components/ValueInput.vue'
-import { getProfile, uploadProfileToMachine } from '../api/rest.js'
+import { getProfile } from '../api/rest.js'
 import { invalidateProfileCaches } from '../composables/useProfileCacheInvalidation'
 import { buildReaProfile, reaProfileToInternal } from '../composables/useProfileSerialize'
 import { persistProfile } from '../composables/useProfilePersist'
@@ -21,6 +22,7 @@ const toast = inject('toast', null)
 
 const loading = ref(false)
 const saving = ref(false)
+const { applying, activateProfile } = useProfileActivation()
 
 /** The profile record loaded from API (contains {id, profile, ...}) */
 const record = ref(null)
@@ -312,7 +314,7 @@ function updateGlobalTemp(newTemp) {
 }
 
 // ---------------------------------------------------------------------------
-// Save / upload
+// Save to library / apply to next brew
 // ---------------------------------------------------------------------------
 
 async function saveProfile() {
@@ -346,18 +348,9 @@ async function saveProfile() {
   }
 }
 
-async function uploadToMachine() {
-  if (!profile.value) return
-  saving.value = true
-  try {
-    await uploadProfileToMachine(buildReaProfile(profile.value))
-    if (toast) toast.success('Profile uploaded to machine')
-  } catch (e) {
-    console.warn('[ProfileEditorPage] Upload failed:', e.message)
-    if (toast) toast.error('Failed to upload: ' + e.message)
-  } finally {
-    saving.value = false
-  }
+// Applying a draft must not mark it saved or clear the leave guard.
+function useCurrentProfile() {
+  if (profile.value && !saving.value) activateProfile(buildReaProfile(profile.value))
 }
 
 // ---------------------------------------------------------------------------
@@ -882,13 +875,13 @@ defineExpose({ hasUnsavedChanges: isDirty })
         <span class="profile-editor__bar-spacer"></span>
         <button
           class="profile-editor__bar-btn"
-          @click="uploadToMachine"
-          :disabled="saving"
-        >Upload</button>
+          @click="useCurrentProfile"
+          :disabled="saving || applying"
+        >{{ $t('profile.use') }}</button>
         <button
           class="profile-editor__bar-btn profile-editor__bar-btn--save"
           @click="saveProfile"
-          :disabled="saving"
+          :disabled="saving || applying"
         >Save</button>
       </template>
     </BottomBar>
@@ -901,7 +894,7 @@ defineExpose({ hasUnsavedChanges: isDirty })
           <div class="profile-editor__confirm-actions">
             <button class="profile-editor__confirm-btn profile-editor__confirm-btn--discard" @click="discardAndLeave">Discard</button>
             <button class="profile-editor__confirm-btn profile-editor__confirm-btn--cancel" @click="cancelLeave">Stay</button>
-            <button class="profile-editor__confirm-btn profile-editor__confirm-btn--save" @click="saveAndLeave" :disabled="saving">Save & Leave</button>
+            <button class="profile-editor__confirm-btn profile-editor__confirm-btn--save" @click="saveAndLeave" :disabled="saving || applying">Save & Leave</button>
           </div>
         </div>
       </div>
@@ -1357,6 +1350,8 @@ defineExpose({ hasUnsavedChanges: isDirty })
 }
 
 .profile-editor__bar-btn {
+  min-height: 44px;
+  white-space: nowrap;
   padding: 5px 14px;
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.4);

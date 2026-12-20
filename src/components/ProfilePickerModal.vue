@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, watch, inject } from 'vue'
+import { useProfileActivation } from '../composables/useProfileActivation'
+import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useProfilesCache } from '../composables/useProfilesCache'
 import ProfileGraph from './ProfileGraph.vue'
@@ -12,8 +13,7 @@ const emit = defineEmits(['select', 'close'])
 
 const { t } = useI18n()
 const profilesCache = useProfilesCache()
-const updateWorkflow = inject('updateWorkflow')
-const toast = inject('toast', null)
+const { applying, activateProfile } = useProfileActivation()
 
 const searchQuery = ref('')
 const selectedId = ref(null)
@@ -57,13 +57,8 @@ function onProfileClick(record) {
 }
 
 async function onUseProfile() {
-  if (!selectedRecord.value) return
-  try {
-    await updateWorkflow({ profile: selectedRecord.value.profile })
-    emit('select', selectedRecord.value)
-  } catch {
-    toast?.error('Failed to apply profile')
-  }
+  const record = selectedRecord.value
+  if (await activateProfile(record?.profile)) emit('select', record)
 }
 
 function onClose() {
@@ -130,10 +125,10 @@ function onClose() {
         <div class="profile-picker__actions">
           <button
             class="profile-picker__btn profile-picker__btn--done"
-            :disabled="!selectedRecord"
+            :disabled="!selectedRecord || applying"
             @click="onUseProfile"
           >
-            {{ t('recipe.save') }}
+            {{ t('profile.use') }}
           </button>
         </div>
       </div>

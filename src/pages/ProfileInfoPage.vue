@@ -1,5 +1,6 @@
 <script setup>
-import { ref, computed, inject, onMounted } from 'vue'
+import { useProfileActivation } from '../composables/useProfileActivation'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import BottomBar from '../components/BottomBar.vue'
 import ProfileGraph from '../components/ProfileGraph.vue'
@@ -8,8 +9,7 @@ import { useProfilesCache } from '../composables/useProfilesCache'
 
 const router = useRouter()
 const route = useRoute()
-const updateWorkflow = inject('updateWorkflow')
-const toast = inject('toast', null)
+const { applying, activateProfile } = useProfileActivation()
 
 const profilesCache = useProfilesCache()
 
@@ -72,14 +72,7 @@ async function fetchProfile() {
 }
 
 async function applyProfile() {
-  if (!record.value?.profile) return
-  try {
-    await updateWorkflow({ profile: record.value.profile })
-    toast?.success(`Profile "${record.value.profile.title}" loaded`)
-    router.push('/')
-  } catch {
-    toast?.error('Failed to apply profile')
-  }
+  if (await activateProfile(profile.value)) router.push('/')
 }
 
 function goBack() {
@@ -174,9 +167,10 @@ onMounted(fetchProfile)
       <button
         v-if="record?.profile"
         class="profile-info__apply-btn"
+        :disabled="applying"
         @click="applyProfile"
       >
-        Apply
+        {{ $t('profile.use') }}
       </button>
       <button
         v-if="record?.id"

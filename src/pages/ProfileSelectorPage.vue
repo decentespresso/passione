@@ -1,4 +1,5 @@
 <script setup>
+import { useProfileActivation } from '../composables/useProfileActivation'
 import { ref, computed, inject, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import BottomBar from '../components/BottomBar.vue'
@@ -10,7 +11,7 @@ const route = useRoute()
 
 const settings = inject('settings')
 const workflow = inject('workflow')
-const updateWorkflow = inject('updateWorkflow')
+const { applying, activateProfile } = useProfileActivation()
 const toast = inject('toast', null)
 
 const profilesCache = useProfilesCache()
@@ -97,21 +98,8 @@ function onProfileClick(record) {
   selectedRecord.value = record
 }
 
-// Apply profile to workflow
-async function applyProfile(record) {
-  try {
-    await updateWorkflow({ profile: record.profile })
-    toast?.success(`Profile "${record.profile?.title}" loaded`)
-  } catch (e) {
-    toast?.error('Failed to apply profile')
-  }
-}
-
-// "Use Profile" button — apply and navigate back
 async function useSelectedProfile() {
-  if (!selectedRecord.value) return
-  await applyProfile(selectedRecord.value)
-  if (selectOnly.value) {
+  if (await activateProfile(selectedRecord.value?.profile) && selectOnly.value) {
     router.push('/recipe/edit')
   }
 }
@@ -209,8 +197,8 @@ onMounted(fetchProfiles)
             <span v-if="selectedRecord.profile?.beverage_type">{{ selectedRecord.profile.beverage_type }}</span>
           </div>
           <div class="profile-selector__preview-actions">
-            <button class="profile-selector__btn profile-selector__btn--primary" @click="useSelectedProfile">
-              Use Profile
+            <button class="profile-selector__btn profile-selector__btn--primary" :disabled="applying" @click="useSelectedProfile">
+              {{ $t('profile.use') }}
             </button>
             <button class="profile-selector__btn" @click="viewProfileInfo(selectedRecord)">
               Details

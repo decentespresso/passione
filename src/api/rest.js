@@ -222,10 +222,6 @@ export function importProfiles(profiles) {
   return sendCommand('/api/v1/profiles/import', 'POST', profiles)
 }
 
-export function uploadProfileToMachine(profile) {
-  return sendCommand('/api/v1/machine/profile', 'POST', profile)
-}
-
 // ---------------------------------------------------------------------------
 // Shot settings
 // ---------------------------------------------------------------------------

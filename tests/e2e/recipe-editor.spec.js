@@ -282,8 +282,8 @@ test.describe('Recipe editor', () => {
     await altProfile.click()
     await page.waitForTimeout(200)
 
-    // Click the "Save" / apply button in the modal
-    const useBtn = page.locator('.profile-picker__btn--done')
+    // Apply to the live workflow, not the saved recipe.
+    const useBtn = page.getByRole('button', { name: 'Use Profile', exact: true })
     await expect(useBtn).toBeVisible({ timeout: 3000 })
     await useBtn.click()
     await page.waitForTimeout(500)
