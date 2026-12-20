@@ -280,7 +280,7 @@ test.describe('Complete user session', () => {
     // ------------------------------------------------------------------
     // Step 10: Stop the shot
     // ------------------------------------------------------------------
-    const stopEspressoBtn = page.locator('.espresso-page__back')
+    const stopEspressoBtn = page.getByRole('button', { name: 'Stop', exact: true })
     await expect(stopEspressoBtn).toBeVisible()
     await stopEspressoBtn.click()
 

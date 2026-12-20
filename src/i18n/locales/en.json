@@ -142,7 +142,7 @@
     "flow": "Flow",
     "temp": "Temp",
     "weight": "Weight",
-    "stopAndGoBack": "Stop and go back"
+    "skipStep": "Skip step"
   },
   "history": {
     "title": "Shot History",
@@ -241,6 +241,7 @@
     }
   },
   "operations": {
+    "stop": "Stop",
     "steamComplete": "Steam Complete",
     "hotWaterComplete": "Hot Water Complete",
     "flushComplete": "Flush Complete",

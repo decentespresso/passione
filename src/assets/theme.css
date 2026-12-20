@@ -107,6 +107,7 @@
   --z-modal: 500;
   --z-toast: 600;
   --z-debug: 900;
+  --z-operation-stop: 1000;
 
   /* DYE measurement colors */
   --color-dye-dose: #6F4E37;

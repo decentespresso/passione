@@ -2,6 +2,7 @@
 import { ref, watch, provide, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import StopButton from './components/StopButton.vue'
 import StatusBar from './components/StatusBar.vue'
 import CompletionOverlay from './components/CompletionOverlay.vue'
 import StopReasonOverlay from './components/StopReasonOverlay.vue'
@@ -322,6 +323,20 @@ const STATE_ROUTES = {
 
 const OPERATION_STATES = new Set(['espresso', 'steam', 'hotWater', 'flush'])
 
+// Read the mounted page, not just the URL: a navigation can be blocked by
+// an editor, or the operation controls may still be loading/transitioning.
+const currentPage = ref(null)
+const keepEditing = computed(() => editingLayout.value || currentPage.value?.hasUnsavedChanges)
+const showGlobalStop = computed(() => isOperating.value && (
+  currentPage.value?.stopFor !== machine.state.value || devices.pendingAmbiguity.value
+))
+
+function stopOperation() {
+  if (!isOperating.value) return
+  if (machine.state.value === 'espresso') markUserStop()
+  userMachineCommand('idle', toast)
+}
+
 // One-shot: navigate to the correct page based on the machine's state at load
 // time. Waits for the state to arrive (not 'unknown') AND for the router to
 // finish its initial navigation, since router.replace is silently dropped
@@ -330,6 +345,7 @@ const stopInitialNav = watch(machine.state, async (state) => {
   if (state === 'unknown') return
   stopInitialNav()
   await router.isReady()
+  if (state !== machine.state.value || keepEditing.value) return
   if (state === 'sleeping') {
     if (settings.settings.screensaverType !== 'disabled' && route.path !== '/screensaver') {
       router.replace('/screensaver')
@@ -372,8 +388,11 @@ watch(machine.state, (newState, oldState) => {
     if (wakeTarget === '/') return
   }
 
-  // Suppress navigation during layout editing
-  if (editingLayout.value && route.path === '/') return
+  // An external start must not leave the previous result over the controls.
+  if (OPERATION_STATES.has(newState)) {
+    completionVisible.value = false
+    stopReasonVisible.value = false
+  }
 
   const targetRoute = STATE_ROUTES[newState]
 
@@ -391,7 +410,7 @@ watch(machine.state, (newState, oldState) => {
     // Starting an operation -- navigate to its page
     // Note: shotData.start() is handled by the snapshot watcher (line 174+)
     // which correctly waits for RECORDING_SUBSTATES (past preheat).
-    router.replace(targetRoute)
+    if (!keepEditing.value) router.replace(targetRoute)
   } else if (!targetRoute && oldState && OPERATION_STATES.has(oldState)) {
     // Operation ended -- determine overlay/reason
     if (oldState === 'espresso') {
@@ -405,6 +424,7 @@ watch(machine.state, (newState, oldState) => {
       // poll against `priorLatestShotId` (snapshotted at espresso start) and
       // only push into the cache once the id changes.
       pollAndRefreshLatest()
+      if (route.path !== STATE_ROUTES[oldState]) return
       // P0-6: Determine stop reason
       const currentWeight = scale.weight.value ?? 0
       if (userRequestedStop) {
@@ -422,6 +442,7 @@ watch(machine.state, (newState, oldState) => {
       }
       // When lingering, navigation happens on StopReasonOverlay dismiss
     } else {
+      if (route.path !== STATE_ROUTES[oldState]) return
       // P0-5: Show completion overlay for steam/hotwater/flush
       const messages = {
         steam: t('operations.steamComplete'),
@@ -617,8 +638,7 @@ function onKeyDown(e) {
   if (isOperating.value) {
     if (key === ' ' || key === 'escape' || key === 'backspace' || key === 'i') {
       e.preventDefault()
-      markUserStop()
-      userMachineCommand('idle', toast)
+      stopOperation()
       return
     }
   }
@@ -717,10 +737,13 @@ onUnmounted(() => {
   <main id="main-content" class="app-main">
     <router-view v-slot="{ Component }">
       <Transition :name="transitionName" mode="out-in">
-        <component :is="Component" />
+        <component :is="Component" ref="currentPage" />
       </Transition>
     </router-view>
   </main>
+
+  <!-- Above dialogs, in the clock position, until a local Stop is available. -->
+  <StopButton v-if="showGlobalStop" class="global-stop" @click="stopOperation" />
 
   <!-- P0-5: Completion overlay (steam/hotwater/flush) -->
   <CompletionOverlay
@@ -763,6 +786,14 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.global-stop {
+  position: fixed;
+  z-index: var(--z-operation-stop);
+  top: calc(var(--status-bar-height) / 2);
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
 .skip-to-content {
   position: absolute;
   top: -100%;

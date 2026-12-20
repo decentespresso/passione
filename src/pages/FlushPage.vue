@@ -37,6 +37,8 @@ function stopFlush() {
 function startFlush() {
   userMachineCommand('flush', toast)
 }
+
+defineExpose({ stopFor: 'flush' })
 </script>
 
 <template>

@@ -445,6 +445,8 @@ function exitValueSuffix() {
 // ---------------------------------------------------------------------------
 
 onMounted(loadProfile)
+
+defineExpose({ hasUnsavedChanges: isDirty })
 </script>
 
 <template>

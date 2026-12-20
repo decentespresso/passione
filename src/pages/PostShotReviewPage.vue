@@ -371,6 +371,8 @@ function goBack() {
     router.push('/')
   }
 }
+
+defineExpose({ hasUnsavedChanges: dirty })
 </script>
 
 <template>

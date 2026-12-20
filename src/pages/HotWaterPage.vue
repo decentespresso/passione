@@ -43,6 +43,8 @@ function stopHotWater() {
 function startHotWater() {
   userMachineCommand('hotWater', toast)
 }
+
+defineExpose({ stopFor: 'hotWater' })
 </script>
 
 <template>

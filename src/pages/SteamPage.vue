@@ -59,6 +59,8 @@ function stopSteam() {
 function startSteam() {
   userMachineCommand('steam', toast)
 }
+
+defineExpose({ stopFor: 'steam' })
 </script>
 
 <template>

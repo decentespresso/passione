@@ -1,5 +1,7 @@
 <script setup>
 import { ref, computed, inject, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import StopButton from '../components/StopButton.vue'
 import { useRouter } from 'vue-router'
 import ShotGraph from '../components/ShotGraph.vue'
 import PhaseTimeline from '../components/PhaseTimeline.vue'
@@ -7,6 +9,7 @@ import CupFillView from '../components/CupFillView.vue'
 import { userMachineCommand } from '../composables/useMachineCommand.js'
 
 const router = useRouter()
+const { t } = useI18n()
 
 // Injected from App.vue (populated by real composables)
 const pressure = inject('pressure', ref(0))
@@ -120,18 +123,15 @@ watch(machineState, (state) => {
   }
 })
 
-async function stopAndGoBack() {
-  // Machine is already idle (lingering espresso page after a finished shot):
-  // just leave — no unnecessary machine command, no overlay dance.
-  if (machineState.value === 'idle') {
-    router.push('/')
-    return
-  }
+async function stopEspresso() {
+  if (machineState.value !== 'espresso') return
   markUserStop?.()
   leaveWhenIdle.value = true
   const stopped = await userMachineCommand('idle', toast)
   if (!stopped) leaveWhenIdle.value = false // failed → stay; Stop stays available for retry
 }
+
+defineExpose({ stopFor: 'espresso' })
 </script>
 
 <template>
@@ -173,19 +173,14 @@ async function stopAndGoBack() {
 
     <!-- Bottom info bar -->
     <div class="espresso-page__info-bar">
-      <!-- Back / Stop button -->
-      <button class="espresso-page__back" @click="stopAndGoBack" aria-label="Stop and go back">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="15 18 9 12 15 6" />
-        </svg>
-      </button>
-
-      <!-- Skip step button -->
-      <button class="espresso-page__skip" @click="skipStep" aria-label="Skip to next step">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-          <polygon points="5,4 15,12 5,20" />
-          <rect x="16" y="4" width="3" height="16" />
-        </svg>
+      <template v-if="machineState === 'espresso'">
+        <StopButton @click="stopEspresso" />
+        <button class="espresso-page__skip" @click="skipStep">
+          {{ t('espresso.skipStep') }}
+        </button>
+      </template>
+      <button v-else class="espresso-page__back" @click="router.push('/')">
+        {{ t('common.back') }}
       </button>
 
       <!-- Pressure -->
@@ -299,8 +294,9 @@ async function stopAndGoBack() {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  padding: 0 var(--spacing-medium);
+  height: 52px;
+  font-size: var(--font-label);
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: transparent;

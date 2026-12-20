@@ -134,7 +134,7 @@ test.describe('Machine command failures stay visible and retryable', () => {
       return route.continue()
     })
 
-    const stopBtn = page.locator('.espresso-page__back')
+    const stopBtn = page.getByRole('button', { name: 'Stop', exact: true })
     await expect(stopBtn).toBeVisible()
     await stopBtn.click()
     await page.waitForTimeout(800)
@@ -245,7 +245,7 @@ test.describe('Machine command failures stay visible and retryable', () => {
     await page.waitForTimeout(400)
 
     // Emergency Stop must not be blocked by the pending espresso start.
-    await page.locator('.espresso-page__back').click()
+    await page.getByRole('button', { name: 'Stop', exact: true }).click()
     await expect(page.locator('.status-bar__state')).toHaveText('idle', { timeout: 10000 })
     await expect(page.locator('.idle-page')).toBeVisible({ timeout: 10000 })
     expect(puts.filter((s) => s === 'idle').length).toBe(1)
@@ -302,6 +302,10 @@ test.describe('Machine command failures stay visible and retryable', () => {
     const puts = installStatePutTracker(page)
     await runMockEspresso(page, request)
 
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveText('Stop')
+    await expect(page.getByRole('button', { name: 'Skip step' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeHidden()
+
     // The shot ends on its own; with linger the app stays on the espresso
     // page while the machine reports idle.
     await driveMachine(request, 'idle')
@@ -309,7 +313,9 @@ test.describe('Machine command failures stay visible and retryable', () => {
     await expect(page.locator('.espresso-page')).toBeVisible()
 
     // Back on the lingering page: just leave — no unnecessary machine command.
-    await page.locator('.espresso-page__back').click()
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Skip step' })).toBeHidden()
+    await page.getByRole('button', { name: 'Back', exact: true }).click()
     await expect(page.locator('.idle-page')).toBeVisible({ timeout: 10000 })
     await expect(page).toHaveURL(/\/#\/?$/)
     await page.waitForTimeout(500)
@@ -329,7 +335,7 @@ test.describe('Machine command failures stay visible and retryable', () => {
       return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
     })
 
-    await page.locator('.espresso-page__back').click() // Stop now in flight
+    await page.getByRole('button', { name: 'Stop', exact: true }).click() // Stop now in flight
     await page.waitForTimeout(250)
 
     // The user navigates away (settings) while the Stop is still pending.
@@ -363,12 +369,12 @@ test.describe('Machine command failures stay visible and retryable', () => {
       body: '{}',
     }))
 
-    await page.locator('.espresso-page__back').click()
+    await page.getByRole('button', { name: 'Stop', exact: true }).click()
     await page.waitForTimeout(800)
 
     await expect(page).toHaveURL(/\/#\/espresso($|\?)/)
     await expect(page.locator('.espresso-page')).toBeVisible()
-    await expect(page.locator('.espresso-page__back')).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeEnabled()
     await expect(page.locator('.status-bar__state')).toHaveText('espresso')
 
     await page.unroute('**/api/v1/machine/state/idle')
@@ -386,7 +392,7 @@ test.describe('Machine command failures stay visible and retryable', () => {
       await new Promise(() => {}) // never settles — request stays pending
     })
 
-    await page.locator('.espresso-page__back').click() // Stop now in flight
+    await page.getByRole('button', { name: 'Stop', exact: true }).click() // Stop now in flight
     await page.waitForTimeout(250)
 
     // The machine idles on its own while the Stop write is still pending.
@@ -411,7 +417,7 @@ test.describe('Machine command failures stay visible and retryable', () => {
       })
     })
 
-    const stopBtn = page.locator('.espresso-page__back')
+    const stopBtn = page.getByRole('button', { name: 'Stop', exact: true })
     await stopBtn.click()
     await page.waitForTimeout(150)
     await stopBtn.click()
