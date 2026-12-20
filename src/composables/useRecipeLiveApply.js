@@ -1,3 +1,4 @@
+import { waterDuration } from './operationAvailability.js'
 import { ref, watch, onBeforeUnmount } from 'vue'
 import { roundGrinderSetting } from './useGrinderSetting.js'
 import { applyBrewTemperatureOverride } from './useProfileCurve.js'
@@ -81,7 +82,7 @@ export function useRecipeLiveApply(refs, ctx) {
       ? { targetTemperature: settings?.settings?.flushTemperature ?? 90, duration: refs.flushDuration.value, flow: refs.flushFlowRate.value }
       : { targetTemperature: settings?.settings?.flushTemperature ?? 90, duration: 0, flow: settings?.settings?.flushFlowRate ?? 6.0 }
     payload.hotWaterData = refs.includeHotWater.value
-      ? { targetTemperature: refs.hotWaterTemperature.value, volume: refs.hotWaterVolume.value, duration: settings?.settings?.hotWaterDuration ?? 60, flow: settings?.settings?.hotWaterFlow ?? 6.0 }
+      ? { targetTemperature: refs.hotWaterTemperature.value, volume: refs.hotWaterVolume.value, duration: waterDuration(settings), flow: settings?.settings?.hotWaterFlow ?? 6.0 }
       : { targetTemperature: settings?.settings?.hotWaterTemperature ?? 80, volume: 0, duration: 0, flow: settings?.settings?.hotWaterFlow ?? 6.0 }
     return payload
   }

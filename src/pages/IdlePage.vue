@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, inject, provide, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, inject, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import LayoutWidget from '../components/LayoutWidget.vue'
@@ -7,7 +7,6 @@ import LayoutEditOverlay from '../components/LayoutEditOverlay.vue'
 import { useLayout } from '../composables/useLayout.js'
 import { isComboModifiedVsWorkflow } from '../composables/useComboDirty.js'
 import { buildComboUpdate } from '../composables/useComboApply.js'
-import { userMachineCommand } from '../composables/useMachineCommand.js'
 import { useProfilesCache } from '../composables/useProfilesCache'
 import { useBeans } from '../composables/useBeans'
 import { profileFirstStepTemp } from '../composables/useProfileCurve.js'
@@ -20,6 +19,8 @@ const router = useRouter()
 const { layout, loaded: layoutLoaded, load: loadLayout, STACK_ZONES } = useLayout()
 
 // Injected from App.vue
+const startOperation = inject('startOperation')
+const canStart = inject('canStart')
 const machineState = inject('machineState', ref('idle'))
 const workflow = inject('workflow', null)
 const updateWorkflow = inject('updateWorkflow')
@@ -41,9 +42,7 @@ onUnmounted(() => {
   editingLayout.value = false
 })
 
-const isReady = computed(() =>
-  machineState.value === 'idle'
-)
+const isReady = computed(() => canStart('espresso'))
 
 // Shot plan lines — from workflow data. Read-only "what is about to execute"
 // summary (dose/grinder/temp + operation status). Coffee selection is owned
@@ -127,8 +126,7 @@ const selectedComboModified = computed(() => {
 // Single-flight guard: while a recipe load is in flight, further recipe taps
 // are ignored (never queued) and the widget controls are visually disabled so a
 // user can't start an old workflow while a new one is still being resolved.
-const recipeSelectionBusy = ref(false)
-provide('recipeSelectionBusy', recipeSelectionBusy)
+const recipeSelectionBusy = inject('recipeSelectionBusy')
 
 async function onComboSelect(index) {
   if (!settings || recipeSelectionBusy.value) return
@@ -172,22 +170,22 @@ function onComboEdit(index) {
 // toast) instead of stranding them on an operation page that never started.
 function startEspresso() {
   if (!isReady.value) return
-  userMachineCommand('espresso', toast)
+  startOperation('espresso')
 }
 
 function startSteam() {
   if (!isReady.value) return
-  userMachineCommand('steam', toast)
+  startOperation('steam')
 }
 
 function startHotWater() {
   if (!isReady.value) return
-  userMachineCommand('hotWater', toast)
+  startOperation('hotWater')
 }
 
 function startFlush() {
   if (!isReady.value) return
-  userMachineCommand('flush', toast)
+  startOperation('flush')
 }
 
 // ---- Layout helpers ----

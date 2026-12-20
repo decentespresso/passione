@@ -1,3 +1,4 @@
+import { operationEnabled } from './operationAvailability.js'
 import { nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -102,19 +103,19 @@ export function useRecipeOverlay(refs, ctx) {
       // a toggle-off/toggle-on cycle (user disables steam, re-enables later)
       refs.includeSteam.value = preset.includeSteam ?? (preset.steamSettings?.duration > 0)
       if (preset.steamSettings) {
-        refs.steamDuration.value = preset.steamSettings.duration ?? 30
+        refs.steamDuration.value = preset.steamSettings.duration || 30
         refs.steamFlow.value = preset.steamSettings.flow ?? 1.5
-        refs.steamTemperature.value = preset.steamSettings.temperature ?? 160
+        refs.steamTemperature.value = preset.steamSettings.temperature || 160
         refs.steamStopAtTemperature.value = preset.steamSettings.stopAtTemperature ?? 0
       }
       refs.includeFlush.value = preset.includeFlush ?? (preset.flushSettings?.duration > 0)
       if (preset.flushSettings) {
-        refs.flushDuration.value = preset.flushSettings.duration ?? 5
+        refs.flushDuration.value = preset.flushSettings.duration || 5
         refs.flushFlowRate.value = preset.flushSettings.flow ?? 6.0
       }
       refs.includeHotWater.value = preset.includeHotWater ?? (preset.hotWaterSettings?.volume > 0)
       if (preset.hotWaterSettings) {
-        refs.hotWaterVolume.value = preset.hotWaterSettings.volume ?? 200
+        refs.hotWaterVolume.value = preset.hotWaterSettings.volume || 200
         refs.hotWaterTemperature.value = preset.hotWaterSettings.temperature ?? 80
       }
       // Restore entity selections — keep refs.updating true through async work
@@ -201,7 +202,7 @@ export function useRecipeOverlay(refs, ctx) {
       // Operation settings
       const ss = workflow.steamSettings
       if (ss) {
-        const on = (ss.duration ?? 0) > 0
+        const on = operationEnabled(workflow, 'steam') && (ss.duration ?? 0) > 0
         refs.includeSteam.value = on
         if (on) {
           refs.steamDuration.value = ss.duration
@@ -212,7 +213,7 @@ export function useRecipeOverlay(refs, ctx) {
       }
       const rd = workflow.rinseData
       if (rd) {
-        const on = (rd.duration ?? 0) > 0
+        const on = operationEnabled(workflow, 'flush') && (rd.duration ?? 0) > 0
         refs.includeFlush.value = on
         if (on) {
           refs.flushDuration.value = rd.duration
@@ -221,7 +222,7 @@ export function useRecipeOverlay(refs, ctx) {
       }
       const hw = workflow.hotWaterData
       if (hw) {
-        const on = (hw.volume ?? 0) > 0
+        const on = operationEnabled(workflow, 'hotWater') && (hw.volume ?? 0) > 0
         refs.includeHotWater.value = on
         if (on) {
           refs.hotWaterVolume.value = hw.volume

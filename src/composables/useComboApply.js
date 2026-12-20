@@ -1,3 +1,4 @@
+import { waterDuration } from './operationAvailability.js'
 /**
  * Builders producing a workflow PUT payload from a saved recipe (combo) or a
  * recorded shot. Pure-ish helpers — they never PUT; callers own updateWorkflow
@@ -140,45 +141,45 @@ export async function buildComboUpdate(combo, workflow, { profilesCache, setting
     update.context = context
   }
 
-  // Operations always sent so an omitted op clears a prior recipe's setting.
+  // Legacy recipes without operation fields leave machine defaults alone.
   // Steam also needs targetTemperature 0 (not just duration 0) when disabled —
   // the gateway re-applies the persisted workflow on reconnect via a
   // targetTemperature >= 130 check that ignores duration.
-  if (combo.includeSteam && combo.steamSettings) {
+  if (combo.includeSteam !== false && combo.steamSettings) {
     update.steamSettings = {
       targetTemperature: combo.steamSettings.temperature ?? settings?.settings?.steamTemperature ?? 160,
       duration: combo.steamSettings.duration ?? settings?.settings?.steamDuration ?? 30,
       flow: combo.steamSettings.flow ?? settings?.settings?.steamFlow ?? 1.5,
       stopAtTemperature: combo.steamSettings.stopAtTemperature ?? settings?.settings?.steamStopAtTemperature ?? 0,
     }
-  } else {
+  } else if (combo.includeSteam === false) {
     update.steamSettings = {
       targetTemperature: 0, duration: 0,
       flow: settings?.settings?.steamFlow ?? 1.5, stopAtTemperature: 0,
     }
   }
 
-  if (combo.includeFlush && combo.flushSettings) {
+  if (combo.includeFlush !== false && combo.flushSettings) {
     update.rinseData = {
       targetTemperature: combo.flushSettings.temperature ?? settings?.settings?.flushTemperature ?? 90,
       duration: combo.flushSettings.duration ?? settings?.settings?.flushDuration ?? 5,
       flow: combo.flushSettings.flow ?? settings?.settings?.flushFlowRate ?? 6.0,
     }
-  } else {
+  } else if (combo.includeFlush === false) {
     update.rinseData = {
       targetTemperature: settings?.settings?.flushTemperature ?? 90,
       duration: 0, flow: settings?.settings?.flushFlowRate ?? 6.0,
     }
   }
 
-  if (combo.includeHotWater && combo.hotWaterSettings) {
+  if (combo.includeHotWater !== false && combo.hotWaterSettings) {
     update.hotWaterData = {
       targetTemperature: combo.hotWaterSettings.temperature ?? settings?.settings?.hotWaterTemperature ?? 80,
       volume: combo.hotWaterSettings.volume ?? settings?.settings?.hotWaterVolume ?? 200,
-      duration: settings?.settings?.hotWaterDuration ?? 60,
+      duration: waterDuration(settings),
       flow: settings?.settings?.hotWaterFlow ?? 6.0,
     }
-  } else {
+  } else if (combo.includeHotWater === false) {
     update.hotWaterData = {
       targetTemperature: settings?.settings?.hotWaterTemperature ?? 80,
       volume: 0, duration: 0, flow: settings?.settings?.hotWaterFlow ?? 6.0,

@@ -4,6 +4,8 @@ import ValueInput from '../components/ValueInput.vue'
 import { LIMITS } from '../constants/limits'
 import { userMachineCommand } from '../composables/useMachineCommand.js'
 
+const startOperation = inject('startOperation')
+const canStart = inject('canStart')
 const machineState = inject('machineState')
 const shotTime = inject('shotTime')
 const settings = inject('settings')
@@ -57,7 +59,7 @@ function stopSteam() {
 }
 
 function startSteam() {
-  userMachineCommand('steam', toast)
+  startOperation('steam')
 }
 
 defineExpose({ stopFor: 'steam' })
@@ -134,7 +136,7 @@ defineExpose({ stopFor: 'steam' })
             <span class="steam-page__idle-value">{{ steamFlow }} mL/s</span>
             <span class="steam-page__idle-label">Flow</span>
           </div>
-          <button class="steam-page__start-btn" @click="startSteam">
+          <button class="steam-page__start-btn" :disabled="!canStart('steam')" @click="startSteam">
             Start Steam
           </button>
         </div>

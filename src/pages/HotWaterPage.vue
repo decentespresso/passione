@@ -6,6 +6,8 @@ import { getReaSettings } from '../api/rest'
 import { bootReady } from '../composables/useBootReady'
 import { waterStopHint } from '../composables/operationFeedback'
 
+const startOperation = inject('startOperation')
+const canStart = inject('canStart')
 const machineState = inject('machineState')
 const weight = inject('weight')
 const settings = inject('settings')
@@ -31,7 +33,7 @@ function stopHotWater() {
 }
 
 function startHotWater() {
-  userMachineCommand('hotWater', toast)
+  startOperation('hotWater')
 }
 
 defineExpose({ stopFor: 'hotWater' })
@@ -68,7 +70,7 @@ defineExpose({ stopFor: 'hotWater' })
             <span class="hotwater-page__idle-value">{{ volume }} ml</span>
             <span class="hotwater-page__idle-label">Volume</span>
           </div>
-          <button class="hotwater-page__start-btn" @click="startHotWater">
+          <button class="hotwater-page__start-btn" :disabled="!canStart('hotWater')" @click="startHotWater">
             Start Hot Water
           </button>
         </div>

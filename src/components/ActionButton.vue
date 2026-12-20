@@ -1,10 +1,11 @@
 <script setup>
-import { ref, onUnmounted } from 'vue'
+import { ref, watch, onUnmounted } from 'vue'
 
 const props = defineProps({
   label: { type: String, default: '' },
   icon: { type: String, default: '' },
   color: { type: String, default: 'var(--color-primary)' },
+  unavailable: Boolean,
   disabled: { type: Boolean, default: false },
   /** P6-4: Override accessible label (defaults to label prop) */
   ariaLabel: { type: String, default: null },
@@ -25,8 +26,15 @@ function clearConfirmTimer() {
   }
 }
 
+watch(() => props.disabled || props.unavailable, blocked => {
+  if (blocked) {
+    clearConfirmTimer()
+    confirmed.value = false
+  }
+})
+
 function onClick() {
-  if (props.disabled) return
+  if (props.disabled || props.unavailable) return
 
   if (!props.confirmTap) {
     emit('click')
@@ -57,14 +65,15 @@ onUnmounted(() => {
 <template>
   <button
     class="action-button"
-    :class="{ disabled, 'action-button--confirmed': confirmed }"
+    :class="{ disabled: disabled || unavailable, 'action-button--confirmed': confirmed }"
     :style="{ '--btn-color': color }"
-    :disabled="disabled"
-    :aria-label="ariaLabel || label"
+    :disabled="disabled || unavailable"
+    :aria-label="unavailable ? label + ' disabled · enable in Recipes' : ariaLabel || label"
     @click="onClick"
   >
     <span v-if="icon" class="action-button__icon" v-html="icon"></span>
     <span class="action-button__label">{{ confirmed ? 'Tap to start' : label }}</span>
+    <small v-if="unavailable">Off · See Recipes</small>
   </button>
 </template>
 

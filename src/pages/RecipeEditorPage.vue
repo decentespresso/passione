@@ -284,8 +284,22 @@ function onProfilePicked(record) {
   showProfilePicker.value = false
 }
 
-// Concise one-line summaries for the operations list rows. Show an em-dash
-// when the operation is off; otherwise the active field values.
+// Default is a concrete, reproducible recipe value, not whatever operation
+// the previous recipe left in the workflow. Custom edits survive toggling off.
+const operationDefaults = {
+  steam: { steamDuration: 30, steamTemperature: 160, steamFlow: 1.5, steamStopAtTemperature: 0 },
+  flush: { flushDuration: 5, flushFlowRate: 6 },
+  hotwater: { hotWaterVolume: 200, hotWaterTemperature: 80 },
+}
+const operationSwitch = { steam: includeSteam, flush: includeFlush, hotwater: includeHotWater }
+function restoreDefaults(key) {
+  for (const [field, value] of Object.entries(operationDefaults[key])) refsForEditor[field].value = value
+  operationSwitch[key].value = true
+}
+function operationMode(key) {
+  const defaults = Object.entries(operationDefaults[key]).every(([field, value]) => refsForEditor[field].value === value)
+  return defaults ? 'Default' : 'Custom'
+}
 const steamSummary = computed(() => {
   if (!includeSteam.value) return t('recipe.opNotIncluded')
   const stop = steamStopAtTemperature.value > 0 ? ` · stop ${steamStopAtTemperature.value} °C` : ''
@@ -831,12 +845,14 @@ watch(() => workflow?.profile, (newProfile) => {
                   @click="expandedOp = expandedOp === 'steam' ? null : 'steam'"
                 >
                   <span class="recipe-editor__op-name">{{ t('recipe.steamSettings') }}</span>
-                  <span class="recipe-editor__op-summary">{{ steamSummary }}</span>
+                  <span class="recipe-editor__op-summary"><template v-if="includeSteam">{{ operationMode('steam') }} · </template>{{ steamSummary }}</span>
                   <span class="recipe-editor__op-chevron" aria-hidden="true">{{ expandedOp === 'steam' ? '▲' : '▼' }}</span>
                 </button>
               </div>
               <Transition name="op-expand">
               <div v-if="expandedOp === 'steam'" class="recipe-editor__op-detail">
+                <button class="recipe-editor__save-btn recipe-editor__save-btn--secondary" @click="restoreDefaults('steam')">Use defaults</button>
+                <template v-if="includeSteam">
                 <div class="recipe-editor__field">
                   <label class="recipe-editor__label">{{ t('recipe.duration') }}</label>
                   <ValueInput v-model="steamDuration" :min="LIMITS.duration.steamMin" :max="LIMITS.duration.steamMax" :step="1" :decimals="0" suffix=" s" :aria-label="t('recipe.duration')" />
@@ -853,6 +869,7 @@ watch(() => workflow?.profile, (newProfile) => {
                   <label class="recipe-editor__label">{{ t('recipe.stopAtTemperature') }}</label>
                   <ValueInput v-model="steamStopAtTemperature" :min="0" :max="80" :step="1" :decimals="0" suffix=" °C" :aria-label="t('recipe.stopAtTemperature')" />
                 </div>
+                </template>
               </div>
               </Transition>
             </div>
@@ -867,12 +884,14 @@ watch(() => workflow?.profile, (newProfile) => {
                   @click="expandedOp = expandedOp === 'flush' ? null : 'flush'"
                 >
                   <span class="recipe-editor__op-name">{{ t('recipe.flushSettings') }}</span>
-                  <span class="recipe-editor__op-summary">{{ flushSummary }}</span>
+                  <span class="recipe-editor__op-summary"><template v-if="includeFlush">{{ operationMode('flush') }} · </template>{{ flushSummary }}</span>
                   <span class="recipe-editor__op-chevron" aria-hidden="true">{{ expandedOp === 'flush' ? '▲' : '▼' }}</span>
                 </button>
               </div>
               <Transition name="op-expand">
               <div v-if="expandedOp === 'flush'" class="recipe-editor__op-detail">
+                <button class="recipe-editor__save-btn recipe-editor__save-btn--secondary" @click="restoreDefaults('flush')">Use defaults</button>
+                <template v-if="includeFlush">
                 <div class="recipe-editor__field">
                   <label class="recipe-editor__label">{{ t('recipe.duration') }}</label>
                   <ValueInput v-model="flushDuration" :min="LIMITS.duration.flushMin" :max="LIMITS.duration.flushMax" :step="0.5" :decimals="1" suffix=" s" :aria-label="t('recipe.duration')" />
@@ -881,6 +900,7 @@ watch(() => workflow?.profile, (newProfile) => {
                   <label class="recipe-editor__label">{{ t('recipe.flowRate') }}</label>
                   <ValueInput v-model="flushFlowRate" :min="LIMITS.flow.flushMin" :max="LIMITS.flow.flushMax" :step="0.5" :decimals="1" suffix=" mL/s" value-color="var(--color-flow)" :aria-label="t('recipe.flowRate')" />
                 </div>
+                </template>
               </div>
               </Transition>
             </div>
@@ -895,12 +915,14 @@ watch(() => workflow?.profile, (newProfile) => {
                   @click="expandedOp = expandedOp === 'hotwater' ? null : 'hotwater'"
                 >
                   <span class="recipe-editor__op-name">{{ t('recipe.hotWaterSettings') }}</span>
-                  <span class="recipe-editor__op-summary">{{ hotWaterSummary }}</span>
+                  <span class="recipe-editor__op-summary"><template v-if="includeHotWater">{{ operationMode('hotwater') }} · </template>{{ hotWaterSummary }}</span>
                   <span class="recipe-editor__op-chevron" aria-hidden="true">{{ expandedOp === 'hotwater' ? '▲' : '▼' }}</span>
                 </button>
               </div>
               <Transition name="op-expand">
               <div v-if="expandedOp === 'hotwater'" class="recipe-editor__op-detail">
+                <button class="recipe-editor__save-btn recipe-editor__save-btn--secondary" @click="restoreDefaults('hotwater')">Use defaults</button>
+                <template v-if="includeHotWater">
                 <div class="recipe-editor__field">
                   <label class="recipe-editor__label">{{ t('recipe.volume') }}</label>
                   <ValueInput v-model="hotWaterVolume" :min="LIMITS.weight.hotWaterMin" :max="LIMITS.weight.hotWaterMax" :step="10" :decimals="0" suffix=" ml" :aria-label="t('recipe.volume')" />
@@ -909,6 +931,7 @@ watch(() => workflow?.profile, (newProfile) => {
                   <label class="recipe-editor__label">{{ t('recipe.temperature') }}</label>
                   <ValueInput v-model="hotWaterTemperature" :min="LIMITS.temp.hotWaterMin" :max="LIMITS.temp.hotWaterMax" :step="1" :decimals="0" suffix=" °C" value-color="var(--color-temperature)" :aria-label="t('recipe.temperature')" />
                 </div>
+                </template>
               </div>
               </Transition>
             </div>

@@ -14,6 +14,7 @@ import ComboEditorWidget from './ComboEditorWidget.vue'
 import WeatherWidget from './WeatherWidget.vue'
 import ScriptWidgetRuntime from './ScriptWidgetRuntime.vue'
 import { useLayout } from '../composables/useLayout'
+import { operationEnabled } from '../composables/operationAvailability'
 import { userMachineCommand } from '../composables/useMachineCommand.js'
 import { normalizeShot } from '../composables/useShotNormalize'
 import { buildShotWorkflowUpdate } from '../composables/useComboApply'
@@ -198,9 +199,9 @@ function onSleep() {
     <template v-if="type === 'actionButtons'">
       <div class="layout-widget__actions">
         <ActionButton :icon="espressoIcon" :label="t('idle.espresso')" :disabled="!isReady || recipeBusy" @click="emit('start-espresso')" />
-        <ActionButton :icon="steamIcon" :label="t('idle.steam')" color="var(--color-accent)" :disabled="!isReady || recipeBusy" @click="emit('start-steam')" />
-        <ActionButton :icon="hotWaterIcon" :label="t('idle.hotWater')" color="var(--color-flow)" :disabled="!isReady || recipeBusy" @click="emit('start-hot-water')" />
-        <ActionButton :icon="flushIcon" :label="t('idle.flush')" color="var(--color-success)" :disabled="!isReady || recipeBusy" @click="emit('start-flush')" />
+        <ActionButton :icon="steamIcon" :label="t('idle.steam')" :unavailable="!operationEnabled(workflow, 'steam')" color="var(--color-accent)" :disabled="!isReady || recipeBusy" @click="emit('start-steam')" />
+        <ActionButton :icon="hotWaterIcon" :label="t('idle.hotWater')" :unavailable="!operationEnabled(workflow, 'hotWater')" color="var(--color-flow)" :disabled="!isReady || recipeBusy" @click="emit('start-hot-water')" />
+        <ActionButton :icon="flushIcon" :label="t('idle.flush')" :unavailable="!operationEnabled(workflow, 'flush')" color="var(--color-success)" :disabled="!isReady || recipeBusy" @click="emit('start-flush')" />
       </div>
     </template>
 

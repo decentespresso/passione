@@ -168,6 +168,9 @@ export function isComboModifiedVsWorkflow(savedRaw, workflow) {
 
   if (scalarsDiffer(current, saved, { requireSavedNonNull: true })) return true
 
+  for (const key of ['includeSteam', 'includeFlush', 'includeHotWater']) {
+    if (saved[key] != null && current[key] !== saved[key]) return true
+  }
   if (saved.includeSteam) {
     const a = effectiveSteam(saved.steamSettings)
     const b = effectiveSteam(current.steamSettings)

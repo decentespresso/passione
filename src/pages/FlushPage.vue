@@ -2,6 +2,8 @@
 import { computed, inject, onMounted } from 'vue'
 import { userMachineCommand } from '../composables/useMachineCommand.js'
 
+const startOperation = inject('startOperation')
+const canStart = inject('canStart')
 const machineState = inject('machineState')
 const shotTime = inject('shotTime')
 const settings = inject('settings')
@@ -35,7 +37,7 @@ function stopFlush() {
 }
 
 function startFlush() {
-  userMachineCommand('flush', toast)
+  startOperation('flush')
 }
 
 defineExpose({ stopFor: 'flush' })
@@ -75,7 +77,7 @@ defineExpose({ stopFor: 'flush' })
             <span class="flush-page__idle-value">{{ flushFlow.toFixed(1) }} mL/s</span>
             <span class="flush-page__idle-label">Flow</span>
           </div>
-          <button class="flush-page__start-btn" @click="startFlush">
+          <button class="flush-page__start-btn" :disabled="!canStart('flush')" @click="startFlush">
             Start Flush
           </button>
         </div>

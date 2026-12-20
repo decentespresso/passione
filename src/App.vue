@@ -3,6 +3,7 @@ import { ref, watch, provide, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import StopButton from './components/StopButton.vue'
+import { operationEnabled } from './composables/operationAvailability'
 import { shotEndLabel } from './composables/operationFeedback'
 import StatusBar from './components/StatusBar.vue'
 import CompletionOverlay from './components/CompletionOverlay.vue'
@@ -48,7 +49,7 @@ const connectedGrinder = useConnectedGrinder(devices)
 const waterLevels = useWaterLevels()
 const timeToReady = useTimeToReady()
 const shotSettings = useShotSettings()
-const { workflow, updateWorkflow, ready: workflowReady } = useWorkflow()
+const { workflow, updateWorkflow, loading: workflowBusy, ready: workflowReady } = useWorkflow()
 const shotData = useShotData()
 
 const beansComposable = useBeans()
@@ -160,6 +161,20 @@ provide('steamTemperature', machine.steamTemperature)
 provide('targetSteamTemp', computed(() => shotSettings.targetSteamTemp.value ?? 160))
 provide('profileFrame', machine.profileFrame)
 provide('workflow', workflow)
+const recipeSelectionBusy = ref(false)
+provide('recipeSelectionBusy', recipeSelectionBusy)
+function canStart(state) {
+  return machine.state.value === 'idle' && !workflowBusy.value && !recipeSelectionBusy.value && operationEnabled(workflow, state)
+}
+function startOperation(state) {
+  if (!operationEnabled(workflow, state)) {
+    toast.error('Disabled for the next brew. Enable in Recipes → Operations.')
+    return
+  }
+  if (canStart(state)) userMachineCommand(state, toast)
+}
+provide('startOperation', startOperation)
+provide('canStart', canStart)
 provide('workflowReady', workflowReady)
 provide('updateWorkflow', updateWorkflow)
 provide('beans', beansComposable.beans)
@@ -592,22 +607,22 @@ function onKeyDown(e) {
       case 'e':
       case '2':
         e.preventDefault()
-        userMachineCommand('espresso', toast)
+        startOperation('espresso')
         return
       case 's':
       case '3':
         e.preventDefault()
-        userMachineCommand('steam', toast)
+        startOperation('steam')
         return
       case 'w':
       case '4':
         e.preventDefault()
-        userMachineCommand('hotWater', toast)
+        startOperation('hotWater')
         return
       case 'f':
       case '1':
         e.preventDefault()
-        userMachineCommand('flush', toast)
+        startOperation('flush')
         return
       case 'p':
       case '0':

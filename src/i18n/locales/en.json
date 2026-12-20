@@ -53,7 +53,7 @@
     "temperature": "Temperature",
     "stopAtTemperature": "Stop at temperature",
     "volume": "Volume",
-    "opNotIncluded": "—",
+    "opNotIncluded": "Disabled",
     "coffee": "Coffee",
   "coffeeAndGrind": "Coffee & Grind",
   "brewPlan": "Brew Plan",
