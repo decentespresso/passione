@@ -1,6 +1,7 @@
 <script setup>
+import { useDraftLeave } from '../composables/useDraftLeave'
 import { ref, shallowRef, markRaw, computed, inject, onMounted, watch } from 'vue'
-import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import HistoryShotGraph from '../components/HistoryShotGraph.vue'
 import RatingInput from '../components/RatingInput.vue'
 import ValueInput from '../components/ValueInput.vue'
@@ -33,10 +34,9 @@ const shot = shallowRef(null)
 const loading = ref(true)
 const saving = ref(false)
 const dirty = ref(false)
-const confirmLeave = ref(false)
 const uploading = ref(false)
 const toast = inject('toast', null)
-let pendingNavigation = null
+let editRevision = 0
 
 // Entity enrichment
 const enrichedGrinder = ref(null)
@@ -214,6 +214,7 @@ async function loadShot(id) {
 
 // Track changes
 function markDirty() {
+  editRevision++
   dirty.value = true
 }
 
@@ -236,7 +237,8 @@ async function uploadToVisualizer() {
 }
 
 async function save() {
-  if (!shotId.value || saving.value) return
+  if (!shotId.value || saving.value) return false
+  const revision = editRevision
   saving.value = true
   try {
     await updateShot(shotId.value, {
@@ -299,48 +301,18 @@ async function save() {
     // invalidate the suggestions cache so the next mount remines fresh data.
     invalidateSuggestions()
     await shotCache.patch(shotId.value)
-    dirty.value = false
+    dirty.value = revision !== editRevision
+    return !dirty.value
   } catch (e) {
     if (toast) toast.error(e.message || 'Failed to save')
-  }
-  saving.value = false
-}
-
-// Navigation guard for unsaved changes
-onBeforeRouteLeave((to, from, next) => {
-  if (!dirty.value) {
-    next()
-    return
-  }
-  pendingNavigation = next
-  confirmLeave.value = true
-})
-
-function discardAndLeave() {
-  confirmLeave.value = false
-  dirty.value = false
-  if (pendingNavigation) {
-    pendingNavigation()
-    pendingNavigation = null
+    return false
+  } finally {
+    saving.value = false
   }
 }
 
-function cancelLeave() {
-  confirmLeave.value = false
-  if (pendingNavigation) {
-    pendingNavigation(false)
-    pendingNavigation = null
-  }
-}
-
-async function saveAndLeave() {
-  await save()
-  confirmLeave.value = false
-  if (pendingNavigation) {
-    pendingNavigation()
-    pendingNavigation = null
-  }
-}
+const { confirmLeave, leaveFailed, discardAndLeave, cancelLeave, saveAndLeave } =
+  useDraftLeave(dirty, saving, save)
 
 const profileName = computed(() =>
   shot.value?.workflow?.profile?.title ?? shot.value?.workflow?.name ?? 'Unknown Profile'
@@ -674,17 +646,15 @@ defineExpose({ hasUnsavedChanges: dirty })
     <Transition name="confirm-fade">
       <div v-if="confirmLeave" class="review-page__confirm" @click.self="cancelLeave">
         <div class="review-page__confirm-card">
-          <span class="review-page__confirm-text">You have unsaved changes.</span>
+          <span class="review-page__confirm-text" role="status">{{ leaveFailed ? 'Not saved. Retry, stay to keep editing, or discard your changes.' : 'You have unsaved changes.' }}</span>
           <div class="review-page__confirm-actions">
-            <button class="review-page__confirm-btn review-page__confirm-btn--discard" @click="discardAndLeave">
+            <button class="review-page__confirm-btn review-page__confirm-btn--discard" :disabled="saving" @click="discardAndLeave">
               Discard
             </button>
-            <button class="review-page__confirm-btn review-page__confirm-btn--cancel" @click="cancelLeave">
+            <button class="review-page__confirm-btn review-page__confirm-btn--cancel" :disabled="saving" @click="cancelLeave">
               Stay
             </button>
-            <button class="review-page__confirm-btn review-page__confirm-btn--save" @click="saveAndLeave">
-              Save & Leave
-            </button>
+            <button class="review-page__confirm-btn review-page__confirm-btn--save" @click="saveAndLeave" :disabled="saving">{{ saving ? 'Saving…' : leaveFailed ? 'Retry & Leave' : 'Save & Leave' }}</button>
           </div>
         </div>
       </div>

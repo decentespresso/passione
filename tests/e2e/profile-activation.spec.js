@@ -35,8 +35,7 @@ test('use an edited profile for the next brew without saving it to the library',
   expect(writes[0].data.profile.steps[0].seconds).toBe(seconds)
   expect(writes[0].data.profile).not.toHaveProperty('frames')
   await expect(page.locator('.profile-editor__dirty-badge')).toBeVisible()
-  // Replace bypasses the router's tap debounce but still runs the draft guard.
-  await page.evaluate(() => { window.__vueRouter.replace('/') })
+  await page.locator('.bottom-bar__home').click()
   await page.getByRole('button', { name: 'Discard' }).click()
   await expect(page.locator('.layout-widget__profile')).toHaveText('Classic Blooming')
   await page.reload()

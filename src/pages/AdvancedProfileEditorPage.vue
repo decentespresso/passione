@@ -1,7 +1,8 @@
 <script setup>
+import { useDraftLeave } from '../composables/useDraftLeave'
 import { useProfileActivation } from '../composables/useProfileActivation'
 import { ref, computed, inject, onMounted } from 'vue'
-import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import BottomBar from '../components/BottomBar.vue'
 import ProfileGraph from '../components/ProfileGraph.vue'
 import ValueInput from '../components/ValueInput.vue'
@@ -317,8 +318,9 @@ function updateGlobalTemp(newTemp) {
 // Save to library / apply to next brew
 // ---------------------------------------------------------------------------
 
-async function saveProfile() {
-  if (!profile.value) return
+async function saveProfile(leaving = false) {
+  if (!profile.value || saving.value) return false
+  const snapshot = JSON.stringify(profile.value)
   saving.value = true
   try {
     const payload = buildReaProfile(profile.value)
@@ -334,15 +336,17 @@ async function saveProfile() {
       // content-hash id. Adopt it into the route too, or the editor keeps
       // pointing at the old (deleted/immutable) record and reopens the
       // original profile without the saved changes.
-      if (route.params.id !== newId && newId !== oldId) {
+      if (!leaving && route.params.id !== newId && newId !== oldId) {
         router.replace(`/advanced-editor/${encodeURIComponent(newId)}`)
       }
     }
-    originalSnapshot.value = JSON.stringify(profile.value)
+    originalSnapshot.value = snapshot
     if (toast) toast.success('Profile saved')
+    return !isDirty.value
   } catch (e) {
     console.warn('[ProfileEditorPage] Save failed:', e.message)
     if (toast) toast.error('Failed to save profile: ' + e.message)
+    return false
   } finally {
     saving.value = false
   }
@@ -357,37 +361,11 @@ function useCurrentProfile() {
 // Navigation
 // ---------------------------------------------------------------------------
 
-// Styled confirm overlay for unsaved changes (replaces browser confirm)
-const confirmLeave = ref(false)
-let pendingNavigation = null
-
-// Catches every navigation away from this page (bottom-nav, keyboard
-// shortcuts, browser back, this page's own Back button), not just the
-// Back button — the previous per-button isDirty check missed those paths.
-onBeforeRouteLeave((to, from, next) => {
-  if (!isDirty.value) { next(); return }
-  pendingNavigation = next
-  confirmLeave.value = true
-})
+const { confirmLeave, leaveFailed, discardAndLeave, cancelLeave, saveAndLeave } =
+  useDraftLeave(isDirty, saving, () => saveProfile(true))
 
 function goBack() {
   router.back()
-}
-
-function discardAndLeave() {
-  confirmLeave.value = false
-  if (pendingNavigation) { pendingNavigation(); pendingNavigation = null }
-}
-
-function cancelLeave() {
-  confirmLeave.value = false
-  if (pendingNavigation) { pendingNavigation(false); pendingNavigation = null }
-}
-
-async function saveAndLeave() {
-  await saveProfile()
-  confirmLeave.value = false
-  if (pendingNavigation) { pendingNavigation(); pendingNavigation = null }
 }
 
 function onFrameSelected(index) {
@@ -880,7 +858,7 @@ defineExpose({ hasUnsavedChanges: isDirty })
         >{{ $t('profile.use') }}</button>
         <button
           class="profile-editor__bar-btn profile-editor__bar-btn--save"
-          @click="saveProfile"
+          @click="saveProfile()"
           :disabled="saving || applying"
         >Save</button>
       </template>
@@ -890,11 +868,11 @@ defineExpose({ hasUnsavedChanges: isDirty })
     <Transition name="confirm-fade">
       <div v-if="confirmLeave" class="profile-editor__confirm" @click.self="cancelLeave">
         <div class="profile-editor__confirm-card">
-          <span class="profile-editor__confirm-text">You have unsaved changes.</span>
+          <span class="profile-editor__confirm-text" role="status">{{ leaveFailed ? 'Not saved. Retry, stay to keep editing, or discard your changes.' : 'You have unsaved changes.' }}</span>
           <div class="profile-editor__confirm-actions">
-            <button class="profile-editor__confirm-btn profile-editor__confirm-btn--discard" @click="discardAndLeave">Discard</button>
-            <button class="profile-editor__confirm-btn profile-editor__confirm-btn--cancel" @click="cancelLeave">Stay</button>
-            <button class="profile-editor__confirm-btn profile-editor__confirm-btn--save" @click="saveAndLeave" :disabled="saving || applying">Save & Leave</button>
+            <button class="profile-editor__confirm-btn profile-editor__confirm-btn--discard" :disabled="saving" @click="discardAndLeave">Discard</button>
+            <button class="profile-editor__confirm-btn profile-editor__confirm-btn--cancel" :disabled="saving" @click="cancelLeave">Stay</button>
+            <button class="profile-editor__confirm-btn profile-editor__confirm-btn--save" @click="saveAndLeave" :disabled="saving || applying">{{ saving ? 'Saving…' : leaveFailed ? 'Retry & Leave' : 'Save & Leave' }}</button>
           </div>
         </div>
       </div>

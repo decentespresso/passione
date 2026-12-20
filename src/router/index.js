@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
+import { isConfirmedLeave } from '../composables/useDraftLeave'
 import IdlePage from '../pages/IdlePage.vue'
 
 // P6-5: Lazy-load all pages except IdlePage (landing page) for code-splitting
@@ -75,7 +76,7 @@ router.beforeEach((to, from, next) => {
     next(false)
     return
   }
-  if (router._skipDebounce) {
+  if (router._skipDebounce || isConfirmedLeave(to)) {
     router._skipDebounce = false
     lastNavTime = now
     next()
