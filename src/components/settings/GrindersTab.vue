@@ -318,7 +318,14 @@ async function toggleArchive(grinder) {
         class="grinders-tab__item"
       >
         <!-- Row summary -->
-        <div class="grinders-tab__item-row" @click="toggleExpand(grinder.id)">
+        <div
+          class="grinders-tab__item-row"
+          role="button"
+          tabindex="0"
+          @click="toggleExpand(grinder.id)"
+          @keydown.enter.prevent="toggleExpand(grinder.id)"
+          @keydown.space.prevent="toggleExpand(grinder.id)"
+        >
           <div class="grinders-tab__item-info">
             <span class="grinders-tab__item-model">{{ grinder.model }}</span>
             <span v-if="grinderBurrSummary(grinder)" class="grinders-tab__item-burrs">{{ grinderBurrSummary(grinder) }}</span>

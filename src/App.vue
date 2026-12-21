@@ -461,6 +461,13 @@ watch(() => route.path, () => {
   completionVisible.value = false
 })
 
+// With out-in transitions the outgoing page is still mounted on the next tick.
+function focusMain(page) {
+  if (!page.contains(document.activeElement)) {
+    document.getElementById('main-content')?.focus({ preventScroll: true })
+  }
+}
+
 // Poll /shots/latest after espresso ends until the gateway has committed
 // the new record (id differs from `priorLatestShotId`, captured at espresso
 // start), then invalidate the shotCache so the home-screen last-shot widget
@@ -730,9 +737,9 @@ onUnmounted(() => {
     :time-to-ready-formatted="timeToReady.formattedTime.value"
     @scan="devices.scan({ connect: true })"
   />
-  <main id="main-content" class="app-main">
+  <main id="main-content" tabindex="-1" class="app-main">
     <router-view v-slot="{ Component }">
-      <Transition :name="transitionName" mode="out-in">
+      <Transition :name="transitionName" mode="out-in" @after-enter="focusMain">
         <component :is="Component" ref="currentPage" />
       </Transition>
     </router-view>
