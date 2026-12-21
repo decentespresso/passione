@@ -62,7 +62,7 @@ const { t } = useI18n()
 
 .update-banner__btn {
   padding: 6px 14px;
-  min-height: 36px;
+  min-height: 44px;
   border-radius: 6px;
   font-size: var(--font-md);
   font-weight: 600;

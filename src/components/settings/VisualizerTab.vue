@@ -380,7 +380,7 @@ watch(
   align-items: center;
   gap: 4px;
   margin-left: auto;
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 10px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
