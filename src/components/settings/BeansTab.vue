@@ -485,7 +485,11 @@ function onDeleteBatch(beanId, batch) {
                   <label class="beans-tab__label">Roast Date</label>
                   <input
                     class="beans-tab__input"
-                    type="date"
+                    type="text"
+                    inputmode="numeric"
+                    pattern="\d{4}-\d{2}-\d{2}"
+                    placeholder="YYYY-MM-DD"
+                    maxlength="10"
                     v-model="newBatch.roastDate"
                   />
                 </div>
@@ -531,7 +535,11 @@ function onDeleteBatch(beanId, batch) {
                       <label class="beans-tab__label">Roast Date</label>
                       <input
                         class="beans-tab__input"
-                        type="date"
+                        type="text"
+                        inputmode="numeric"
+                        pattern="\d{4}-\d{2}-\d{2}"
+                        placeholder="YYYY-MM-DD"
+                        maxlength="10"
                         v-model="editBatch.roastDate"
                       />
                     </div>

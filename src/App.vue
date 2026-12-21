@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, provide, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, watch, provide, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import StopButton from './components/StopButton.vue'
@@ -459,16 +459,14 @@ function onCompletionDismiss() {
 watch(() => route.path, () => {
   stopReasonVisible.value = false
   completionVisible.value = false
-  // Move focus to the new page's main container so keyboard/screen-reader
-  // users are not left on a stale control after navigation.
-  nextTick(() => {
-    const main = document.getElementById('main-content')
-    if (main && typeof main.focus === 'function') {
-      if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1')
-      main.focus({ preventScroll: true })
-    }
-  })
 })
+
+// With out-in transitions the outgoing page is still mounted on the next tick.
+function focusMain(page) {
+  if (!page.contains(document.activeElement)) {
+    document.getElementById('main-content')?.focus({ preventScroll: true })
+  }
+}
 
 // Poll /shots/latest after espresso ends until the gateway has committed
 // the new record (id differs from `priorLatestShotId`, captured at espresso
@@ -739,9 +737,9 @@ onUnmounted(() => {
     :time-to-ready-formatted="timeToReady.formattedTime.value"
     @scan="devices.scan({ connect: true })"
   />
-  <main id="main-content" class="app-main">
+  <main id="main-content" tabindex="-1" class="app-main">
     <router-view v-slot="{ Component }">
-      <Transition :name="transitionName" mode="out-in">
+      <Transition :name="transitionName" mode="out-in" @after-enter="focusMain">
         <component :is="Component" ref="currentPage" />
       </Transition>
     </router-view>

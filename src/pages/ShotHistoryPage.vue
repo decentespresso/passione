@@ -670,7 +670,7 @@ onUnmounted(() => clearTimeout(searchTimer))
   .shot-history__action-btn {
     padding: 6px;
     min-height: 44px;
-    min-width: 36px;
+    min-width: 44px;
     justify-content: center;
     font-size: 0; /* hide text */
   }

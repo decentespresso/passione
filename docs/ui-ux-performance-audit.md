@@ -49,8 +49,8 @@ Overall health is good: unit suite 144/144, build succeeds, bundle split reasona
 ### P2 — Color contrast
 - Dark navy base with muted secondary text; not measured here. Run axe/Lighthouse on representative pages (Idle, Espresso, Settings) to confirm AAA.
 
-### P2 — Native date pickers still avoided
-- Per TODO, `<input type="date">` replaced with text + `inputmode` in `BeansTab.vue` and `PostShotReviewPage.vue` due to a now-fixed host bug. Revert to native inputs when host fix ships (tadelv/reaprime#202) — better UX and validation.
+### P2 — Roast date inputs
+- Per TODO, `<input type="date">` replaced with text + `inputmode` in `BeansTab.vue` and `PostShotReviewPage.vue` due to a now-fixed host bug. The host fix shipped (tadelv/reaprime#202), but `CLAUDE.md` retains text inputs as a UI convention.
 
 ### P2 — Empty/loading/error states inconsistent
 - Some widgets show toasts on failure; daily-driver audit recommends explicit loading/failure status for recipe loads. Standardize skeleton/empty states across widgets (last-shot card, shot history, auto-favorites).
@@ -78,7 +78,7 @@ Overall health is good: unit suite 144/144, build succeeds, bundle split reasona
 3. Optimize useComboDirty comparisons (P1, perf).
 4. Re-measure touch targets after recent commits (P1, UX). — Done (sub-44px controls raised).
 5. Extract large editor pages into sub-components (P2, maintainability). — Deferred: high-risk refactor; needs dedicated pass with e2e coverage.
-6. Revert native date pickers when host fix ships (P2, UX). — Done (native inputs restored).
+6. Keep roast dates as text inputs per the project convention.
 7. Run axe/Lighthouse pass for contrast + focus management (P2).
 
 ## Out of scope
