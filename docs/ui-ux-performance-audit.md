@@ -77,7 +77,7 @@ Overall health is good: unit suite 144/144, build succeeds, bundle split reasona
 2. Add roles/keyboard/focus-visible to pill components (P1, accessibility).
 3. Optimize useComboDirty comparisons (P1, perf).
 4. Re-measure touch targets after recent commits (P1, UX). — Done (sub-44px controls raised).
-5. Extract large editor pages into sub-components (P2, maintainability).
+5. Extract large editor pages into sub-components (P2, maintainability). — Deferred: high-risk refactor; needs dedicated pass with e2e coverage.
 6. Revert native date pickers when host fix ships (P2, UX). — Done (native inputs restored).
 7. Run axe/Lighthouse pass for contrast + focus management (P2).
 
