@@ -425,11 +425,7 @@ defineExpose({ hasUnsavedChanges: dirty })
                 <label class="review-page__label">Roast Date</label>
                 <input
                   v-model="roastDate"
-                  type="text"
-                  inputmode="numeric"
-                  pattern="\d{4}-\d{2}-\d{2}"
-                  placeholder="YYYY-MM-DD"
-                  maxlength="10"
+                  type="date"
                   class="review-page__input"
                 />
               </div>
