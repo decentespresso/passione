@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, provide, computed, onMounted, onUnmounted } from 'vue'
+import { ref, watch, provide, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import StopButton from './components/StopButton.vue'
@@ -459,6 +459,15 @@ function onCompletionDismiss() {
 watch(() => route.path, () => {
   stopReasonVisible.value = false
   completionVisible.value = false
+  // Move focus to the new page's main container so keyboard/screen-reader
+  // users are not left on a stale control after navigation.
+  nextTick(() => {
+    const main = document.getElementById('main-content')
+    if (main && typeof main.focus === 'function') {
+      if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1')
+      main.focus({ preventScroll: true })
+    }
+  })
 })
 
 // Poll /shots/latest after espresso ends until the gateway has committed
