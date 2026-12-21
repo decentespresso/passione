@@ -78,7 +78,7 @@ Overall health is good: unit suite 144/144, build succeeds, bundle split reasona
 3. Optimize useComboDirty comparisons (P1, perf).
 4. Re-measure touch targets after recent commits (P1, UX).
 5. Extract large editor pages into sub-components (P2, maintainability).
-6. Revert native date pickers when host fix ships (P2, UX).
+6. Revert native date pickers when host fix ships (P2, UX). — Done (native inputs restored).
 7. Run axe/Lighthouse pass for contrast + focus management (P2).
 
 ## Out of scope
