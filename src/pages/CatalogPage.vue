@@ -1,7 +1,12 @@
 <script setup>
 import { ref, computed, watch, onMounted, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { GATEWAY_URL } from '../api/gateway'
+import { useDye2 } from '../composables/useDye2'
 import BottomBar from '../components/BottomBar.vue'
+
+const dye2 = useDye2()
+const dye2DashboardUrl = `${GATEWAY_URL}/api/v1/plugins/dye2.reaplugin/dashboard`
 
 const route = useRoute()
 const router = useRouter()
@@ -102,6 +107,9 @@ function onTabKeydown(e) {
       </KeepAlive>
     </div>
 
+    <div v-if="dye2.available.value" class="catalog-page__dye2">
+      <a :href="dye2DashboardUrl" target="_blank" rel="noopener noreferrer">Open Dye2 dashboard</a>
+    </div>
     <BottomBar title="Catalog" @back="router.push('/')" />
   </div>
 </template>

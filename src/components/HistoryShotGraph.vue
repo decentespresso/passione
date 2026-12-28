@@ -37,8 +37,20 @@ let chart = null
 let resizeObserver = null
 let resizeTimer = null
 
+let lastNormalizedShot = null
+let lastNormalizedSource = null
+
 function shotToData(shot) {
-  const normalized = normalizeShotData(shot)
+  // Reuse the normalization already performed in initChart (same record) instead
+  // of parsing the shot twice per render.
+  let normalized
+  if (shot === lastNormalizedSource && lastNormalizedShot) {
+    normalized = lastNormalizedShot
+  } else {
+    normalized = normalizeShotData(shot)
+    lastNormalizedSource = shot
+    lastNormalizedShot = normalized
+  }
   if (!normalized || !normalized.elapsed?.length) return null
 
   const w = normalized.weight ?? normalized.elapsed.map(() => 0)
@@ -144,8 +156,12 @@ function initChart() {
   // Add marker drawing hook
   opts.hooks = { draw: [drawMarkers] }
 
-  // Normalize shot data (handles measurements array + flat formats)
-  normalizedShot = normalizeShotData(props.shot)
+  // Normalize shot data (handles measurements array + flat formats). Cache the
+  // result so shotToData doesn't re-parse the same record.
+  const _normalized = normalizeShotData(props.shot)
+  normalizedShot = _normalized
+  lastNormalizedSource = props.shot
+  lastNormalizedShot = _normalized
   const d = shotToData(props.shot)
   if (d) {
     const maxTime = d[0][d[0].length - 1] || 60
@@ -172,14 +188,14 @@ function handleResize() {
   }, 100)
 }
 
-watch(() => props.shot, () => {
+watch(() => props.shot?.id ?? props.shot?.timestamp ?? props.shot?.date ?? props.shot, () => {
   // Destroy and recreate to reset scales/hooks for new shot data
   if (chart) {
     chart.destroy()
     chart = null
   }
   nextTick(initChart)
-}, { deep: true })
+})
 
 onMounted(() => {
   nextTick(() => {

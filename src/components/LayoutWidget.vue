@@ -274,6 +274,10 @@ function onSleep() {
         <!-- Repeat: sibling of the detail link (load-only). -->
         <button class="layout-widget__repeat-btn" :disabled="recipeBusy" @click="repeatLastShot" aria-label="Repeat last shot">Repeat</button>
       </div>
+      <div v-else class="layout-widget__last-shot layout-widget__last-shot--empty">
+        <span class="layout-widget__section-label">Last Shot</span>
+        <span class="layout-widget__last-shot-empty">No shot yet</span>
+      </div>
     </template>
 
     <!-- Recipes (workflow combos — internal data key kept for layout compat) -->

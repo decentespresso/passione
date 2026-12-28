@@ -948,7 +948,7 @@ function onDeleteBatch(beanId, batch) {
 
 .beans-tab__archived-toggle {
   align-self: flex-start;
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 12px;
   margin-top: 4px;
   background: transparent;

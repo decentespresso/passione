@@ -8,6 +8,22 @@
  * (steam / hot water / flush) once those preset rows are wired.
  */
 
+// ---- Deep equality (avoids JSON.stringify allocation in hot dirty-checks) ----
+export function deepEqual(a, b) {
+  if (a === b) return true
+  if (a == null || b == null) return a === b
+  if (typeof a !== 'object' || typeof b !== 'object') return a === b
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  const ka = Object.keys(a)
+  const kb = Object.keys(b)
+  if (ka.length !== kb.length) return false
+  for (const k of ka) {
+    if (!Object.prototype.hasOwnProperty.call(b, k)) return false
+    if (!deepEqual(a[k], b[k])) return false
+  }
+  return true
+}
+
 // ---- Normalizers ----
 //
 // When an operation is "off" on a combo, only the duration (or volume)
@@ -180,17 +196,13 @@ export function isComboModifiedVsWorkflow(savedRaw, workflow) {
       delete a.stopAtTemperature
       delete b.stopAtTemperature
     }
-    if (JSON.stringify(a) !== JSON.stringify(b)) return true
+    if (!deepEqual(a, b)) return true
   }
   if (saved.includeFlush) {
-    const a = JSON.stringify(effectiveFlush(saved.flushSettings))
-    const b = JSON.stringify(effectiveFlush(current.flushSettings))
-    if (a !== b) return true
+    if (!deepEqual(effectiveFlush(saved.flushSettings), effectiveFlush(current.flushSettings))) return true
   }
   if (saved.includeHotWater) {
-    const a = JSON.stringify(effectiveHotWater(saved.hotWaterSettings))
-    const b = JSON.stringify(effectiveHotWater(current.hotWaterSettings))
-    if (a !== b) return true
+    if (!deepEqual(effectiveHotWater(saved.hotWaterSettings), effectiveHotWater(current.hotWaterSettings))) return true
   }
   return false
 }
@@ -212,9 +224,9 @@ export function isComboModifiedVsForm(savedRaw, formShape) {
   if (current.includeFlush !== !!saved.includeFlush) return true
   if (current.includeHotWater !== !!saved.includeHotWater) return true
 
-  if (JSON.stringify(effectiveSteam(current.steamSettings)) !== JSON.stringify(effectiveSteam(saved.steamSettings))) return true
-  if (JSON.stringify(effectiveFlush(current.flushSettings)) !== JSON.stringify(effectiveFlush(saved.flushSettings))) return true
-  if (JSON.stringify(effectiveHotWater(current.hotWaterSettings)) !== JSON.stringify(effectiveHotWater(saved.hotWaterSettings))) return true
+  if (!deepEqual(effectiveSteam(current.steamSettings), effectiveSteam(saved.steamSettings))) return true
+  if (!deepEqual(effectiveFlush(current.flushSettings), effectiveFlush(saved.flushSettings))) return true
+  if (!deepEqual(effectiveHotWater(current.hotWaterSettings), effectiveHotWater(saved.hotWaterSettings))) return true
 
   return false
 }

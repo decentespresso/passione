@@ -280,7 +280,7 @@ function testTickSound() {
 }
 
 .a11y-tab__test-btn--inline {
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 14px;
   border-radius: 8px;
   border: 1px solid var(--color-border);
