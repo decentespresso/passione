@@ -39,6 +39,22 @@ Build your own Home readouts with JavaScript — for example, a custom scale dis
 
 Scripts run in an isolated iframe without access to Passione's page or storage, and are not granted Passione/Decaid privileges. **Only use scripts you trust:** networking is still allowed under normal browser rules.
 
+### Catalog and DYE2
+
+Open **Catalog** from Home to manage beans, roast batches, and grinders. Passione and [DYE2 (Describe Your Espresso)](https://github.com/decentespresso/dye2) use the same Decaid catalog. Add a grinder in one and you can edit it in the other, without importing or copying it. Recipes and favourites stay separate.
+
+To open DYE2’s shot dashboard from Passione:
+
+1. In Decaid, open **Settings → Plugins** and enable **DYE2 0.1.24 or later**.
+2. In Passione, open **Catalog → Beans** or **Catalog → Grinders**.
+3. Tap **Open DYE2 dashboard ↗** at the bottom left, just above the navigation bar.
+
+| Catalog → Beans | Catalog → Grinders |
+| --- | --- |
+| ![Beans in Passione with the Open DYE2 dashboard link at bottom left](docs/screenshots/catalog-dye2-beans.png) | ![Grinders in Passione with the Open DYE2 dashboard link at bottom left](docs/screenshots/catalog-dye2-grinders.png) |
+
+**Missing the link?** Return Home and reopen Catalog after enabling or updating DYE2. Passione checks for a compatible dashboard each time you enter Catalog. Both tabs work without the plugin.
+
 ### Recipe Editor
 
 Create and manage complete brewing recipes — profile, beans, grinder, dose, and operation settings — laid out for landscape tablets: a recipe rail on the left, a four-quadrant editor (Coffee, Grinder, Dose + Profile, Operations) on the right.

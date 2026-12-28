@@ -2,7 +2,7 @@
  * Capture screenshots of key pages for README documentation.
  * Run with: npx playwright test tests/e2e/screenshots.spec.js
  */
-import { test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
 const SCREENSHOT_DIR = 'docs/screenshots'
 
@@ -33,6 +33,37 @@ test.describe('Screenshots', () => {
     await page.locator('.edit-overlay__zone--centerRight').click()
     await page.waitForSelector('[role="dialog"]', { timeout: 3000 })
     await page.screenshot({ path: `${SCREENSHOT_DIR}/layout-editor-drawer.png` })
+  })
+
+  test('Catalog — DYE2 dashboard from Beans and Grinders', async ({ page }) => {
+    await page.route('**/api/v1/plugins', route => route.fulfill({ json: [{
+      id: 'dye2.reaplugin', version: '0.1.24', loaded: true,
+      api: [{ id: 'dashboard', type: 'http' }],
+    }] }))
+    await page.route('**/api/v1/beans', route => route.fulfill({ json: [
+      { id: '1', roaster: 'North Star', name: 'Ethiopia · Guji' },
+      { id: '2', roaster: 'Square Mile', name: 'Red Brick' },
+      { id: '3', roaster: 'April', name: 'Colombia · El Mirador' },
+      { id: '4', roaster: 'Workshop Coffee', name: 'Kenya · Kirinyaga' },
+    ] }))
+    await page.route('**/api/v1/grinders', route => route.fulfill({ json: [
+      { id: '1', model: 'Lagom P64', burrSize: 64, burrType: 'flat' },
+      { id: '2', model: 'Niche Zero', burrSize: 63, burrType: 'conical' },
+      { id: '3', model: 'Mahlkönig EK43', burrSize: 98, burrType: 'flat' },
+    ] }))
+    await page.goto('/#/catalog/beans')
+    const dashboard = page.getByRole('link', { name: /Open DYE2 dashboard/ })
+    await expect(dashboard).toHaveAttribute('href', /\/api\/v1\/plugins\/dye2\.reaplugin\/dashboard$/)
+    for (const [tab, sample] of [['Beans', 'Red Brick'], ['Grinders', 'Lagom P64']]) {
+      await page.getByRole('tab', { name: tab }).click()
+      await expect(page.getByText(sample, { exact: true })).toBeVisible()
+      await expect(dashboard).toBeInViewport({ ratio: 1 })
+      await expect(page.locator('.toast')).toHaveCount(0)
+      await page.screenshot({
+        path: `${SCREENSHOT_DIR}/catalog-dye2-${tab.toLowerCase()}.png`,
+        animations: 'disabled',
+      })
+    }
   })
 
   test('settings page', async ({ page }) => {
