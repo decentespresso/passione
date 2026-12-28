@@ -53,15 +53,10 @@ async function linkGrinder(deviceId, grinderId) {
   const next = grinders.value.find(g => String(g.id) === String(grinderId))
   try {
     if (next && next.id !== previous?.id) {
-      await grindersApi.update(next.id, {
-        ...next,
-        extras: { ...(next.extras ?? {}), runtimeDeviceId: deviceId },
-      })
+      await grindersApi.update(next.id, { extras: { runtimeDeviceId: deviceId } })
     }
     if (previous && previous.id !== next?.id) {
-      const extras = { ...(previous.extras ?? {}) }
-      delete extras.runtimeDeviceId
-      await grindersApi.update(previous.id, { ...previous, extras })
+      await grindersApi.update(previous.id, { extras: { runtimeDeviceId: undefined } })
     }
     toast?.success(next ? 'Grinder linked' : 'Grinder link removed')
   } catch {

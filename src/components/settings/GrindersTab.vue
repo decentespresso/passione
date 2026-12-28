@@ -1,5 +1,6 @@
 <script setup>
 import { ref, inject, computed } from 'vue'
+import { grinderPatch } from '../../composables/catalogPatch.js'
 import ValueInput from '../ValueInput.vue'
 import RefreshErrorBadge from '../RefreshErrorBadge.vue'
 import { useConfirmAction } from '../../composables/useConfirmAction.js'
@@ -53,6 +54,7 @@ const filteredGrinders = computed(() => {
 
 // Edit form works on a clone so unsaved changes don't bleed into the shared list
 const editGrinder = ref(emptyGrinder())
+let initialGrinder
 
 function toggleExpand(id) {
   if (expandedId.value === id) {
@@ -63,6 +65,7 @@ function toggleExpand(id) {
     if (g) {
       const clone = JSON.parse(JSON.stringify(g))
       if (!clone.extras || typeof clone.extras !== 'object') clone.extras = {}
+      initialGrinder = structuredClone(clone)
       editGrinder.value = clone
     }
   }
@@ -124,9 +127,10 @@ function removeEditPresetValue(index) {
 
 async function saveGrinder(grinder) {
   try {
-    await grindersApi?.update(grinder.id, editGrinder.value)
-    // Apply saved values back to the shared list
-    Object.assign(grinder, editGrinder.value)
+    const fields = JSON.parse(JSON.stringify(editGrinder.value))
+    const patch = grinderPatch(initialGrinder, fields)
+    if (Object.keys(patch).length) await grindersApi.update(grinder.id, patch)
+    if (expandedId.value === grinder.id) initialGrinder = fields
     toast?.success('Grinder saved')
   } catch {
     toast?.error('Failed to save grinder')
@@ -151,7 +155,7 @@ function onDeleteClick(grinder) {
 
 async function toggleArchive(grinder) {
   try {
-    await grindersApi?.update(grinder.id, { ...grinder, archived: !grinder.archived })
+    await grindersApi?.update(grinder.id, { archived: !grinder.archived })
     toast?.success(grinder.archived ? 'Grinder unarchived' : 'Grinder archived')
   } catch {
     toast?.error('Failed to update grinder')
@@ -460,7 +464,7 @@ async function toggleArchive(grinder) {
             </button>
             <button
               class="grinders-tab__btn grinders-tab__btn--primary"
-              :disabled="!grinder.model?.trim()"
+              :disabled="!editGrinder.model?.trim()"
               @click="saveGrinder(grinder)"
             >
               Save

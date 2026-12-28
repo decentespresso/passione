@@ -1,5 +1,6 @@
 <script setup>
 import { ref, reactive, inject, computed, watch } from 'vue'
+import { changedFields } from '../../composables/catalogPatch.js'
 import RefreshErrorBadge from '../RefreshErrorBadge.vue'
 import { useConfirmAction } from '../../composables/useConfirmAction.js'
 
@@ -32,6 +33,8 @@ const editingBeanId = ref(null)
 const editBean = reactive(emptyBean())
 const editingBatchId = ref(null)
 const editBatch = reactive(emptyBatch())
+let initialBean
+let initialBatch
 
 const filteredBeans = computed(() => {
   if (showArchived.value) return beans.value
@@ -108,6 +111,7 @@ async function toggleBean(bean) {
     altitudeMin: bean.altitude?.[0] ?? '',
     altitudeMax: bean.altitude?.[1] ?? '',
   })
+  initialBean = beanFields(editBean)
   // Load batches — request archived too so the per-bean "show archived"
   // toggle has data to reveal without a second round-trip.
   if (!batchesByBean[bean.id]) {
@@ -120,25 +124,29 @@ async function toggleBean(bean) {
   }
 }
 
+function beanFields(form) {
+  const min = form.altitudeMin === '' ? null : Number(form.altitudeMin)
+  const max = form.altitudeMax === '' ? null : Number(form.altitudeMax)
+  return {
+    roaster: form.roaster.trim(),
+    name: form.name.trim(),
+    country: form.country.trim() || null,
+    processing: form.processing.trim() || null,
+    variety: form.variety.trim() ? form.variety.split(',').map(v => v.trim()).filter(Boolean) : null,
+    altitude: min == null && max == null ? null : [min ?? max, max ?? min],
+  }
+}
+
 async function saveEditBean(bean) {
   if (!editBean.roaster?.trim() || !editBean.name?.trim()) {
     toast?.warning('Roaster and name are required')
     return
   }
   try {
-    const payload = {
-      roaster: editBean.roaster.trim(),
-      name: editBean.name.trim(),
-      country: editBean.country.trim() || undefined,
-      processing: editBean.processing.trim() || undefined,
-      variety: editBean.variety.trim() ? editBean.variety.split(',').map(v => v.trim()).filter(Boolean) : undefined,
-    }
-    const altMin = editBean.altitudeMin ? Number(editBean.altitudeMin) : null
-    const altMax = editBean.altitudeMax ? Number(editBean.altitudeMax) : null
-    if (altMin != null || altMax != null) {
-      payload.altitude = [altMin ?? altMax, altMax ?? altMin]
-    }
-    await beansApi.update(bean.id, payload)
+    const fields = beanFields(editBean)
+    const patch = changedFields(initialBean, fields)
+    if (Object.keys(patch).length) await beansApi.update(bean.id, patch)
+    if (editingBeanId.value === bean.id) initialBean = fields
     toast?.success('Bean updated')
   } catch (e) {
     toast?.error(`Failed to update bean: ${e.message}`)
@@ -147,7 +155,7 @@ async function saveEditBean(bean) {
 
 async function toggleArchiveBean(bean) {
   try {
-    await beansApi.update(bean.id, { ...bean, archived: !bean.archived })
+    await beansApi.update(bean.id, { archived: !bean.archived })
     toast?.success(bean.archived ? 'Bean unarchived' : 'Bean archived')
   } catch (e) {
     toast?.error(`Failed to update bean: ${e.message}`)
@@ -157,7 +165,7 @@ async function toggleArchiveBean(bean) {
 async function toggleArchiveBatch(beanId, batch) {
   try {
     const next = { ...batch, archived: !batch.archived }
-    const updated = await beansApi.updateBatch(batch.id, next)
+    const updated = await beansApi.updateBatch(batch.id, { archived: next.archived })
     const list = batchesByBean[beanId]
     if (list) {
       const idx = list.findIndex(b => b && b.id === batch.id)
@@ -269,6 +277,17 @@ function startEditBatch(batch) {
     price: batch.price ?? '',
     currency: batch.currency || 'EUR',
   })
+  initialBatch = batchFields(editBatch)
+}
+
+function batchFields(form) {
+  return {
+    roastDate: form.roastDate || null,
+    roastLevel: form.roastLevel.trim() || null,
+    weight: form.weight === '' ? null : Number(form.weight),
+    price: form.price === '' ? null : Number(form.price),
+    currency: form.currency.trim() || 'EUR',
+  }
 }
 
 function cancelEditBatch() {
@@ -281,13 +300,8 @@ async function saveEditBatchItem(beanId, batch) {
     return
   }
   try {
-    const payload = {
-      roastDate: editBatch.roastDate || undefined,
-      roastLevel: editBatch.roastLevel.trim() || undefined,
-      weight: editBatch.weight ? Number(editBatch.weight) : undefined,
-      price: editBatch.price ? Number(editBatch.price) : undefined,
-      currency: editBatch.currency.trim() || 'EUR',
-    }
+    const payload = changedFields(initialBatch, batchFields(editBatch))
+    if (!Object.keys(payload).length) return cancelEditBatch()
     const updated = await beansApi.updateBatch(batch.id, payload)
     const list = batchesByBean[beanId]
     if (list) {

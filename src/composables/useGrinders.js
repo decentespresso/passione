@@ -16,6 +16,7 @@ import {
   updateGrinder as putGrinder,
   deleteGrinder as removeGrinder,
 } from '../api/rest'
+import { mergeGrinderExtras } from './catalogPatch.js'
 import { useDataRefresh } from './useDataRefresh'
 import { bootReady } from './useBootReady'
 
@@ -77,6 +78,12 @@ export function useGrinders() {
   }
 
   async function update(id, data) {
+    // Bridge replaces extras wholesale. Bypass the cache before merging
+    // only the edited keys; undefined means remove a key (device unlink).
+    if (data.extras) {
+      const current = await fetchGrinder(id)
+      data = { ...data, extras: mergeGrinderExtras(id, current, data.extras) }
+    }
     const updated = await putGrinder(id, data)
     if (updated) {
       const idx = grinders.value.findIndex(g => g.id === id)

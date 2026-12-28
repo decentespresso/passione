@@ -29,3 +29,9 @@ Passione saves recipes as `workflowCombos` under `decenza-js` and derives Best B
 ## Optional future work
 
 - Read-only "selected group" highlight in `AutoFavoritesPage` if product wants it.
+
+## Shared catalog writes
+
+Bridge merges top-level PUT fields but replaces `extras` as a whole. Compare edits against the form as opened and send only changed fields. Archive actions send only `archived`. This preserves unedited bean origin data, batch timestamps, remaining weight, freeze history, and Beanconqueror import metadata.
+
+For grinder RPM bounds and device links, fetch the current grinder without using the entity cache, then merge only changed `extras` keys. Abort if the read fails. This protects changes made before the read, not simultaneous writes between GET and PUT; atomic conflict detection would require Bridge support. These rules apply even when DYE2 is absent.
