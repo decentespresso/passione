@@ -2,13 +2,15 @@
 
 ## Goal
 
-Passione detects dye2 when present and links to its dashboard. Passione's own bean/grinder/recipe/auto-favourite features remain separate and untouched. Namespace ownership is documented to avoid collisions.
+Keep Passione’s Catalog editor available whether or not DYE2 is installed. Both editors use the same Bridge bean, batch and grinder records (`/api/v1/beans`, `/api/v1/grinders`). No copying or synchronization between separate catalogs is needed.
 
-## Status
+## Dashboard availability
 
-- Dye2 detection composable: `src/composables/useDye2.js` (done).
-- Dashboard link in `CatalogPage.vue` when dye2 available (done).
-- Namespace ownership (docs only): Passione uses `decenza-js` KV namespace for its recipes (`workflowCombos`) and auto-favourites; dye2 uses `dye2.reaplugin`. No cross-writes.
+On each Catalog visit, after boot readiness, check `/api/v1/plugins`. Show the optional dashboard link only for a loaded `dye2.reaplugin` **0.1.24 or later** advertising `dashboard` over HTTP. A failed check hides the link for this visit only.
+
+## Ownership
+
+Passione saves recipes as `workflowCombos` under `decenza-js` and derives Best Brews from shot history. DYE2 owns its recipes, auto-favourites and equipment in `dye2.reaplugin`. Passione does not write those keys.
 
 ## Dropped seams
 

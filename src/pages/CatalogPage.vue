@@ -1,12 +1,10 @@
 <script setup>
 import { ref, computed, watch, onMounted, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { GATEWAY_URL } from '../api/gateway'
 import { useDye2 } from '../composables/useDye2'
 import BottomBar from '../components/BottomBar.vue'
 
-const dye2 = useDye2()
-const dye2DashboardUrl = `${GATEWAY_URL}/api/v1/plugins/dye2.reaplugin/dashboard`
+const { dashboard: dye2DashboardUrl } = useDye2()
 
 const route = useRoute()
 const router = useRouter()
@@ -107,9 +105,13 @@ function onTabKeydown(e) {
       </KeepAlive>
     </div>
 
-    <div v-if="dye2.available.value" class="catalog-page__dye2">
-      <a :href="dye2DashboardUrl" target="_blank" rel="noopener noreferrer">Open Dye2 dashboard</a>
-    </div>
+    <a
+      v-if="dye2DashboardUrl"
+      class="catalog-page__dye2"
+      :href="dye2DashboardUrl"
+      target="_blank"
+      rel="noopener noreferrer"
+    >Open DYE2 dashboard ↗</a>
     <BottomBar title="Catalog" @back="router.push('/')" />
   </div>
 </template>
@@ -162,6 +164,25 @@ function onTabKeydown(e) {
 .catalog-page__tab--active {
   background: var(--color-primary);
   color: var(--color-text);
+}
+
+.catalog-page__dye2 {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  min-height: 44px;
+  margin: 4px 16px 8px;
+  padding: 0 16px;
+  border: 1px solid var(--color-primary);
+  border-radius: 8px;
+  color: var(--color-text);
+  font-size: var(--font-md);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.catalog-page__dye2:active {
+  background: var(--color-primary);
 }
 
 .catalog-page__content {
